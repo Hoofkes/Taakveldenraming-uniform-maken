@@ -1,6 +1,6 @@
 # Wagenparkbeheer – voortgang en afspraken
 
-Laatste update: 30-10-2026. Branch: `claude/festive-cannon-37n264`.
+Laatste update: 14-12-2026. Branch: `claude/festive-cannon-37n264`.
 
 ## Bestanden
 
@@ -75,4 +75,4 @@ Kolommen A–G: V-nummer, Kredietnr., Kenteken, Gebruiksdoel, Aanschafjaar, Datu
 
 ## Bouwscripts
 
-In de scratchpad van de sessie (niet in de repo): `build18.py` bouwt de Excel uit de bron. Bij een nieuwe sessie: Excel opnieuw bouwen is niet nodig; werk verder in de .bas of laat de gebruiker de huidige `.xlsm` uploaden.
+Het Python-script dat de Excel opbouwde (`build18.py`) stond alleen in de tijdelijke map van de sessie en is verloren gegaan. De Excel hoeft niet opnieuw gebouwd te worden: werk verder in `Wagenpark_macro.bas` of upload de huidige `.xlsm`.
