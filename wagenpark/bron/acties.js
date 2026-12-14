@@ -304,7 +304,7 @@ function vervangingVoertuigUitvoeren() {
   rn.kent = nieuwKent;
   let dlj = N(rn.actjr) - N(rn.jaar);               // geplande jaren tot de slotbetaling
   if (dlj < 1 || dlj > 3) dlj = P.slotJr;
-  rn.jaar = datum.getFullYear();
+  rn.jaar = datum.getFullYear(); rn.inGebruik = isoDatum(datum);
   if (lease) {
     rn.actjr = datum.getFullYear() + dlj; rn.aanb = a; rn.bijk = bk;
     if (slotGegeven) rn.slot = s;                    // leeg = raming uit de planning blijft staan

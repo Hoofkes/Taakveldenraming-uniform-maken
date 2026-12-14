@@ -30,7 +30,7 @@ function nlDatum(iso) { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso); return m
 const P = {
   get aanbet() { return N(S.p.aanbet); }, get belet() { return N(S.p.belet); }, get opbouw() { return N(S.p.opbouw); },
   get slot() { return N(S.p.slot); }, get slotJr() { return N(S.p.slotJr); }, get lev() { return N(S.p.lev); },
-  get afschr() { return this.lev - this.slotJr; }, get lease() { return N(S.p.lease); }, get btw() { return N(S.p.btw); }
+  get afschr() { return this.lev - this.slotJr - 1; }, get lease() { return N(S.p.lease); }, get btw() { return N(S.p.btw); }
 };
 // Waarde van een cel: getal, tekst of een verwijzing naar een standaardbedrag (=p_...).
 function ev(x) {
@@ -93,7 +93,8 @@ function viDL(i) { return leeg(i.hd) ? P.slotJr : N(i.hd); }
 function viHA(i) { return i.reg !== 'Lease-koop' ? null : (i.std ? P.aanbet : i.ha); }
 function viHB(i) { return i.reg !== 'Lease-koop' ? null : (i.std ? P.belet + P.opbouw : i.hb); }
 function viHS(i) { return i.reg !== 'Lease-koop' ? null : (i.std ? P.slot : i.hs); }
-function viAfschr(i) { return i.reg === 'Lease-koop' ? P.lev - viDL(i) : i.afschr; }
+function viAfschr(i) { return i.reg === 'Lease-koop' ? P.lev - viDL(i) - 1 : i.afschr; }   // lease-koop: activeringsduur (econ. levensduur 8 - jaren tot slotbetaling - 1)
+function viAfschrVanaf(i) { return i.reg === 'Lease-koop' || i.reg === 'Koop' ? N(viActjr(i)) + 1 : null; }
 function viEinde(i) { return i.reg === 'Lease-koop' ? N(i.jaar) + P.lev : i.reg === 'Koop' ? N(i.jaar) + N(viAfschr(i)) : 0; }
 function viActjr(i) { return i.reg === 'Lease-koop' ? N(i.jaar) + viDL(i) : i.reg === 'Koop' ? N(i.jaar) : 0; }
 function viTeact(i) { return i.reg === 'Lease-koop' ? (N(viHA(i)) + N(viHB(i)) + N(viHS(i))) * btwFactor(i.doel) : i.teact; }
@@ -227,7 +228,7 @@ function leesStand() {
   return d;
 }
 function bladNaam(code) { return code === 'V' ? naamVBlad() : code === 'I' ? naamIBlad() : BG; }
-function gebruiker() { return (localStorage.getItem('wagenpark_gebruiker') || '').trim() || 'onbekend'; }
+function gebruiker() { return (typeof HUIDIG !== 'undefined' && HUIDIG ? HUIDIG.naam : '') || 'onbekend'; }
 function vangWijzigingen(actie) {
   try {
     const nieuw = leesStand();
@@ -249,7 +250,7 @@ function vangWijzigingen(actie) {
 
 // ---------- verplaatsen ----------
 function naarBuitenGebruik(v, datum) {
-  S.bg.push({ nr: v.nr, kred: v.kred ?? null, kent: v.kent ?? null, doel: v.doel ?? null, jaar: v.jaar ?? null, datum: isoDatum(datum), activa: v.activa ?? null });
+  S.bg.push({ nr: v.nr, kred: v.kred ?? null, kent: v.kent ?? null, doel: v.doel ?? null, jaar: v.jaar ?? null, datum: isoDatum(datum), activa: v.activa ?? null, org: JSON.parse(JSON.stringify(v)) });   // org: gegevens toen het in gebruik was (overzicht per peildatum)
   verwijderV(v);
   sorteerBG();
 }

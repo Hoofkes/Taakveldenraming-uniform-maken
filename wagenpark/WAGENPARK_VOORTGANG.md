@@ -1,7 +1,7 @@
 # Wagenparkbeheer – voortgang en afspraken
 
 Laatste update: 14-12-2026. Branch: `claude/nifty-babbage-6fd1gh`, map `wagenpark/`.
-Plek bij de gebruiker: map `jaarrekening/mva/stambestand voertuigen` (HTML en .json).
+Plek bij de gebruiker: map `jaarrekening/mva/stambestand voertuigen` (HTML en databestand `wagenpark-data.json`).
 
 ## Historie
 
@@ -14,21 +14,33 @@ Plek bij de gebruiker: map `jaarrekening/mva/stambestand voertuigen` (HTML en .j
 | Bestand | Wat |
 |---|---|
 | `wagenpark/Wagenpark_beheer.html` | De applicatie. Werkt in de browser (Edge of Chrome aanbevolen), zonder internet. |
-| `wagenpark.json` (bij gebruiker) | De gegevens. Wordt gemaakt met "Opslaan als…" en daarna geopend met "Openen…". |
+| `wagenpark-data.json` (netwerkmap) | De gegevens + gebruikers. Eén gedeeld bestand voor iedereen. Eenmalig aangemaakt door de applicatiebeheerder ("Nieuw databestand aanmaken"). |
 | `wagenpark/bron/` | Bronbestanden om de HTML opnieuw te bouwen (zie "Bouwen"). |
 | `wagenpark/WAGENPARK_VOORTGANG.md` | Dit bestand. |
 
 Afspraak: bij wijzigingen alleen de bronbestanden aanpassen en de HTML opnieuw bouwen.
 
-## Gebruik
+## Gebruik (zoals begrotingswijzigingen)
 
-1. HTML openen. Zonder .json zie je de startgegevens (overgenomen uit de .xlsm).
-2. Eerste keer: **Opslaan als…** → `wagenpark.json` maken.
-3. Daarna steeds: **Openen…** → .json kiezen, werken, **Opslaan**.
-4. Rechtsboven **Gebruiker** invullen (komt in het logboek).
-5. Bij niet opgeslagen wijzigingen staat bovenin een gele melding en waarschuwt de browser bij sluiten.
+Werkt alleen in **Edge of Chrome** (die mogen een bestand op de netwerkschijf lezen én direct terugschrijven).
 
-Edge/Chrome: Opslaan schrijft direct terug in hetzelfde .json-bestand. Andere browsers: Opslaan downloadt een nieuw bestand.
+1. Eenmalig, applicatiebeheerder: HTML openen → **Nieuw databestand aanmaken** → opslaan als `wagenpark-data.json` in `jaarrekening/mva/stambestand voertuigen`. Het bestand krijgt de startgegevens uit de .xlsm. Een bestaand bestand wordt nooit overschreven.
+2. Daarna maak je je eigen account: **Eerste applicatiebeheerder** (naam + wachtwoord).
+3. Collega's toevoegen: tabblad **Gebruikers** → naam, rol, tijdelijk wachtwoord. Bij de eerste keer inloggen kiest de collega een eigen wachtwoord.
+4. Iedereen daarna: HTML openen → **Databestand openen** (of **Verder met wagenpark-data.json**) → naam kiezen + wachtwoord.
+5. Alles wordt na elke actie direct bewaard. Geen knop Opslaan meer. Bovenin staat "Bewaard om …".
+6. Heeft een collega net iets bewaard, dan leest de HTML eerst de nieuwste gegevens in. Niets wordt overschreven.
+7. Tabblad Gebruikers: **Reservekopie downloaden**.
+
+### Rollen
+
+| Rol | Mag |
+|---|---|
+| Applicatiebeheerder | Alles: ook Wijzigen voertuig, Voertuig wijzigen jj-jj, jaarovergang, standaardbedragen, doorschuifregel, gebruikers. |
+| Financieel beleid (ramingen) | Raadplegen, Nieuw voertuig, Voertuig vervangen jj-jj, Voertuig jj-jj verwijderen. |
+| Financiële administratie (werkelijke bedragen) | Raadplegen, Vervanging voertuig (alleen voertuigen te vervangen in het lopende jaar): werkelijke prijzen verwerken en in gebruik nemen (Bevestigen). |
+
+Iedereen: raadplegen, afdrukken, PDF, oefenen (bij oefenen mag alles, in een kopie).
 
 ## Opbouw (tabbladen)
 
@@ -51,6 +63,15 @@ Edge/Chrome: Opslaan schrijft direct terug in hetzelfde .json-bestand. Andere br
 - Personenvoertuig (afschrijving 8 jaar) wordt altijd lease-koop.
 - Regels buiten het venster gaan naar het (niet zichtbare) archief.
 
+### Overzichten (nieuw)
+Keuzelijst, elk overzicht apart af te drukken en als PDF:
+- **In gebruik per peildatum** (financiële administratie): voertuigen die op die datum in gebruik waren, met aanschafwaarde, afschrijven vanaf en afschrijftermijn. Inmiddels buiten gebruik = oranje. Daaronder: buiten gebruik gestelde voertuigen met datum.
+- **Te vervangen in het lopende jaar**.
+- **Toekomstig aan te schaffen of te leasen** (financieel beleid).
+- **Buiten gebruik gestelde voertuigen** (nieuwste datum eerst).
+
+"In gebruik sinds" wordt vanaf nu vastgelegd bij Bevestigen. Oudere voertuigen: aanschafjaar telt. Bij buiten gebruik stellen worden nu ook soort aanschaf en bedragen bewaard.
+
 ### Buiten gebruik, Wijzigingen, Oude lijst voertuigen
 - Buiten gebruik: geel = jaar of datum onbekend.
 - Wijzigingen: logboek was → wordt per actie (datum, gebruiker, actie, tabblad, V-nummer, veld).
@@ -62,7 +83,9 @@ Elk tabblad heeft knoppen **Dashboard**, **Afdrukken** (browser, A4 liggend) en 
 
 - V-nummer + volgnummer: `V05-01` is in gebruik, vervanger is `V05-02`. Nieuw voertuig krijgt automatisch het volgende vrije V-nummer met -01.
 - Personen- en bedrijfsauto's = lease-koop. Overige voertuigen/machines = koop, afschrijving volgens eigen levensduur.
-- Lease-koop: aanbetaling, belettering, opbouw in aanschafjaar; slotbetaling 2 jaar later = jaar activering; afschrijving 6 jaar. Einde levensduur = aanschafjaar + 8.
+- Lease-koop: aanbetaling, belettering, opbouw in aanschafjaar; slotbetaling 2 jaar later = jaar activering. Twee termijnen: economische levensduur 8 jaar en activeringsduur 5 jaar. Afschrijven vanaf het jaar na activering (= 4e jaar). Einde levensduur = aanschafjaar + 8. (Was in de .xlsm: 6 jaar.)
+- Koop: afschrijven vanaf het jaar na aanschaf, termijn = levensduur.
+- Ramingen: financieel beleid. Werkelijke bedragen: financiële administratie.
 - Jaarlease alleen ter info (exploitatie), niet in investeringen.
 - Afschrijving per jaar niet tonen (zit in activamodule). Wel activanummer per toekomstige investering.
 - V01/V03 doorschuif: bij vervanging V01 wordt oude V01 de nieuwe V03; oude V03 gaat buiten gebruik.
@@ -74,20 +97,21 @@ Elk tabblad heeft knoppen **Dashboard**, **Afdrukken** (browser, A4 liggend) en 
 1. **Nieuw voertuig, lease-koop**: standaardbedragen worden direct ingevuld (aanbetaling, bijkomende kosten = belettering + opbouw, slotbetaling). Aan te passen; leeg = standaard. Sport: btw erbij.
 2. **Vervanging voertuig**: knop **Werkelijke prijzen verwerken (raming vervangen)**. Vervangt alleen de geraamde bedragen in deel 2 door werkelijke prijzen; voertuig blijft "nog aan te schaffen" (kenteken niet nodig). Lege bedragvelden = raming blijft. Naast de velden staat de huidige raming. Bij later Bevestigen worden de werkelijke prijzen voorgevuld.
 3. **Mailen** is vervangen door **PDF**-export (zelf aan mail toevoegen).
-4. Opslag in .json in plaats van in de werkmap.
+4. Opslag in één gedeeld databestand (`wagenpark-data.json`) met inloggen en rollen, zoals begrotingswijzigingen. Direct bewaren na elke actie.
 5. Keuzelijsten Gebruiksdoel, Berijder en Exploitatienr.: kiezen uit de lijst, of onderaan "(anders: zelf invullen…)" voor een nieuwe waarde.
 6. **Activanummer (optioneel)** bij intake: Nieuw voertuig, Vervanging voertuig en Voertuig vervangen jj-jj. Wijzigen kon al (Wijzigen voertuig: Activakaart; Voertuig wijzigen jj-jj: Activanummer). Ingevuld bij komende jaren = geen gele markering.
-7. **Oefenen** (zoals bij begrotingswijzigingen en kredieten): paarse knop op het Dashboard. Je werkt in een kopie; alles mag (ook jaarovergang, afdrukken, PDF). Opslaan en Openen zijn geblokkeerd. "Stoppen met oefenen" = alles van het oefenen is weer weg.
+7. **Oefenen** (zoals bij begrotingswijzigingen en kredieten): paarse knop op het Dashboard. Je werkt in een kopie; alles mag (ook jaarovergang, afdrukken, PDF). Er wordt niets bewaard. "Stoppen met oefenen" = alles van het oefenen is weer weg.
+
+8. **Overzichten**-tabblad (zie boven). Komende jaren: extra kolom "Afschrijven vanaf".
 
 ## Getest (11-12-2026, browser)
 
 Startgegevens gelijk aan de .xlsm (totaal in gebruik 1.953.731; jaarbedragen komende jaren gelijk). Getest: alle zes schermen, werkelijke prijzen, jaarovergang 2026 → 2027, logboek, PDF. Geen fouten.
 
-14-12-2026 getest: keuzelijsten, activanummer bij intake, oefenen starten/stoppen (gegevens na stoppen precies gelijk aan ervoor).
+14-12-2026 getest: databestand aanmaken, eerste beheerder, gebruikers toevoegen, inloggen met tijdelijk wachtwoord, knoppen per rol, overzichten + PDF, oefenen per rol. Eerder: keuzelijsten, activanummer bij intake, oefenen starten/stoppen (gegevens na stoppen precies gelijk aan ervoor).
 
 ## Bekende punten
 
-- Bij het openen van de startgegevens staat "niet opgeslagen" aan: de logboekstand uit de .xlsm is niet overgenomen; na de eerste keer opslaan is dat weg.
 - Koopvoertuig met afschrijftermijn 8 wordt automatisch lease-koop (regel personenvoertuig, net als in de .xlsm).
 - Archief is niet als tabblad zichtbaar (wel bewaard in de .json).
 
@@ -101,6 +125,7 @@ Startgegevens gelijk aan de .xlsm (totaal in gebruik 1.953.731; jaarbedragen kom
 
 In `wagenpark/bron/`:
 - `model.js` (rekenmodel, jaarovergang, komende jaren, logboek), `acties.js` (invulschermen en knoppen), `ui.js` (weergave, opslaan, afdrukken, PDF), `app.css`, `app.html` (sjabloon).
+- Bronbestanden: model.js, acties.js, ui.js, beheer.js (databestand, inloggen, rollen), app.css, app.html.
 - `data.json` = startgegevens; `extract.py` haalt die uit de .xlsm (`python3 -I extract.py Wagenpark_beheer_.xlsm > data.json`).
 - PDF-modules ophalen: in `bron/npm` `npm pack jspdf@2.5.1 jspdf-autotable@3.8.2`, dan `for f in *.tgz; do tar xzf $f --one-top-level=${f%.tgz}; done`.
 - Bouwen: `python3 build.py ../Wagenpark_beheer.html`.

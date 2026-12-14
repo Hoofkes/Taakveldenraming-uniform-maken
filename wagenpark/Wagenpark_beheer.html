@@ -74,17 +74,18 @@ input.ds{width:60px;background:#e2efda;border:1px solid #bfbfbf;font-size:11px}
 button.oefenknop{background:#7030A0;color:#fff;border:1px solid #4B1F6F;border-radius:3px;padding:4px 12px;cursor:pointer}
 body.oefenen #topbar{background:#4B1F6F}
 @media print{#oefenbalk{display:none!important}}
+
+.kaart{max-width:640px;margin:30px auto;background:#fff;border:1px solid #bbb;border-radius:6px;padding:18px 24px}
+.kaart h1{font-size:20px;color:#1f4e79}
+.kaart .veld{margin:8px 0}.kaart .veld label{display:block;font-size:12px;color:#444}.kaart input,.kaart select{padding:5px;width:260px}
+button.primair{background:#1f4e79;color:#fff;border:0;border-radius:3px;padding:7px 16px;cursor:pointer;font-size:14px}
 </style>
 </head>
 <body>
 <div id="topbar">
  <b>Wagenparkbeheer</b>
- <button id="bOpen" title="Gegevensbestand (.json) openen">Openen…</button>
- <button id="bSave" title="Opslaan in het geopende .json-bestand">Opslaan</button>
- <button id="bSaveAs" title="Opslaan als nieuw .json-bestand">Opslaan als…</button>
  <span class="info" id="fileInfo"></span>
- <span class="info" style="margin-left:auto">Gebruiker: <input id="gebruiker" style="width:110px"></span>
- <input type="file" id="fileInput" accept=".json,application/json" style="display:none">
+ <span class="info" id="userInfo" style="margin-left:auto"></span>
 </div>
 <div id="oefenbalk" style="display:none">OEFENEN: je werkt in een kopie van de gegevens. Niets wordt bewaard. <button data-act="oefenstop">Stoppen met oefenen</button></div>
 <div id="tabs"></div>
@@ -535,7 +536,7 @@ function nlDatum(iso) { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso); return m
 const P = {
   get aanbet() { return N(S.p.aanbet); }, get belet() { return N(S.p.belet); }, get opbouw() { return N(S.p.opbouw); },
   get slot() { return N(S.p.slot); }, get slotJr() { return N(S.p.slotJr); }, get lev() { return N(S.p.lev); },
-  get afschr() { return this.lev - this.slotJr; }, get lease() { return N(S.p.lease); }, get btw() { return N(S.p.btw); }
+  get afschr() { return this.lev - this.slotJr - 1; }, get lease() { return N(S.p.lease); }, get btw() { return N(S.p.btw); }
 };
 // Waarde van een cel: getal, tekst of een verwijzing naar een standaardbedrag (=p_...).
 function ev(x) {
@@ -598,7 +599,8 @@ function viDL(i) { return leeg(i.hd) ? P.slotJr : N(i.hd); }
 function viHA(i) { return i.reg !== 'Lease-koop' ? null : (i.std ? P.aanbet : i.ha); }
 function viHB(i) { return i.reg !== 'Lease-koop' ? null : (i.std ? P.belet + P.opbouw : i.hb); }
 function viHS(i) { return i.reg !== 'Lease-koop' ? null : (i.std ? P.slot : i.hs); }
-function viAfschr(i) { return i.reg === 'Lease-koop' ? P.lev - viDL(i) : i.afschr; }
+function viAfschr(i) { return i.reg === 'Lease-koop' ? P.lev - viDL(i) - 1 : i.afschr; }   // lease-koop: activeringsduur (econ. levensduur 8 - jaren tot slotbetaling - 1)
+function viAfschrVanaf(i) { return i.reg === 'Lease-koop' || i.reg === 'Koop' ? N(viActjr(i)) + 1 : null; }
 function viEinde(i) { return i.reg === 'Lease-koop' ? N(i.jaar) + P.lev : i.reg === 'Koop' ? N(i.jaar) + N(viAfschr(i)) : 0; }
 function viActjr(i) { return i.reg === 'Lease-koop' ? N(i.jaar) + viDL(i) : i.reg === 'Koop' ? N(i.jaar) : 0; }
 function viTeact(i) { return i.reg === 'Lease-koop' ? (N(viHA(i)) + N(viHB(i)) + N(viHS(i))) * btwFactor(i.doel) : i.teact; }
@@ -732,7 +734,7 @@ function leesStand() {
   return d;
 }
 function bladNaam(code) { return code === 'V' ? naamVBlad() : code === 'I' ? naamIBlad() : BG; }
-function gebruiker() { return (localStorage.getItem('wagenpark_gebruiker') || '').trim() || 'onbekend'; }
+function gebruiker() { return (typeof HUIDIG !== 'undefined' && HUIDIG ? HUIDIG.naam : '') || 'onbekend'; }
 function vangWijzigingen(actie) {
   try {
     const nieuw = leesStand();
@@ -754,7 +756,7 @@ function vangWijzigingen(actie) {
 
 // ---------- verplaatsen ----------
 function naarBuitenGebruik(v, datum) {
-  S.bg.push({ nr: v.nr, kred: v.kred ?? null, kent: v.kent ?? null, doel: v.doel ?? null, jaar: v.jaar ?? null, datum: isoDatum(datum), activa: v.activa ?? null });
+  S.bg.push({ nr: v.nr, kred: v.kred ?? null, kent: v.kent ?? null, doel: v.doel ?? null, jaar: v.jaar ?? null, datum: isoDatum(datum), activa: v.activa ?? null, org: JSON.parse(JSON.stringify(v)) });   // org: gegevens toen het in gebruik was (overzicht per peildatum)
   verwijderV(v);
   sorteerBG();
 }
@@ -1181,7 +1183,7 @@ function vervangingVoertuigUitvoeren() {
   rn.kent = nieuwKent;
   let dlj = N(rn.actjr) - N(rn.jaar);               // geplande jaren tot de slotbetaling
   if (dlj < 1 || dlj > 3) dlj = P.slotJr;
-  rn.jaar = datum.getFullYear();
+  rn.jaar = datum.getFullYear(); rn.inGebruik = isoDatum(datum);
   if (lease) {
     rn.actjr = datum.getFullYear() + dlj; rn.aanb = a; rn.bijk = bk;
     if (slotGegeven) rn.slot = s;                    // leeg = raming uit de planning blijft staan
@@ -1470,21 +1472,21 @@ function jaarovergangHandmatig() {
 'use strict';
 // ================= weergave, bestanden, afdrukken en PDF =================
 let actieveTab = 'Dashboard';
-let gewijzigd = false, bestandHandle = null, bestandNaam = '';
 // ---------- Oefenen (zoals bij begrotingswijzigingen en kredieten) ----------
 // Werkt in een kopie van de gegevens in het geheugen. Stoppen = alles van het oefenen is weer weg.
 let oefen = null;           // {S, gewijzigd} = echte stand van voor het oefenen
 function oefenenStarten() {
   if (oefen) return;
   if (!vraag('Wil je oefenen?\n\nJe werkt dan in een KOPIE van de gegevens. Alles mag: voertuigen invoeren, vervangen, wijzigen, jaarovergang, afdrukken en PDF maken. Niets wordt bewaard.\n\nKlik op "Stoppen met oefenen" om terug te gaan naar de echte gegevens.')) return;
-  oefen = { S: JSON.stringify(S), gewijzigd };
+  oefen = { S: JSON.stringify(S) };
   S = JSON.parse(oefen.S); F = null; actieveTab = 'Dashboard';
   toonBestandInfo(); render();
 }
 function oefenenStoppen() {
   if (!oefen) return;
   if (!vraag('Stoppen met oefenen?\nAlles wat je tijdens het oefenen hebt ingevoerd, is dan weer weg.')) return;
-  S = JSON.parse(oefen.S); gewijzigd = oefen.gewijzigd; oefen = null; F = null; actieveTab = 'Dashboard';
+  S = JSON.parse(oefen.S); oefen = null; F = null; actieveTab = 'Dashboard';
+  HUIDIG = S.gebruikers.find(g => g.id === HUIDIG.id) || HUIDIG;
   toonBestandInfo(); render();
   melding('Terug in de echte gegevens.');
 }
@@ -1507,15 +1509,17 @@ function fmtCel(x, soort) {
   return esc(x);
 }
 function td(x, soort, cls) { const n = isNum(ev(x)) ? ' n' : ''; return '<td class="' + (cls || '') + n + '">' + fmtCel(x, soort) + '</td>'; }
-function markeerGewijzigd() { if (oefen) return; gewijzigd = true; toonBestandInfo(); }
+function markeerGewijzigd() { if (oefen) return; bewaar(); }
 
 // ---------- tabbladen ----------
 function tabLijst() {
-  const t = ['Dashboard', naamVBlad(), naamIBlad(), BG, 'Wijzigingen', 'Oude lijst voertuigen'];
+  const t = ['Dashboard', 'Overzichten', naamVBlad(), naamIBlad(), BG, 'Wijzigingen', 'Oude lijst voertuigen'];
+  if (isBeheerder()) t.push('Gebruikers');
   if (F) t.push('Invoer');
   return t;
 }
 function render() {
+  if (!HUIDIG) return renderVoorpagina();
   if (actieveTab !== 'Dashboard' && actieveTab !== 'Invoer' && !tabLijst().includes(actieveTab)) {
     // na een jaarovergang heten de tabbladen anders
     actieveTab = actieveTab.startsWith('In gebruik') ? naamVBlad() : actieveTab.startsWith('Voertuigen komende') ? naamIBlad() : 'Dashboard';
@@ -1530,8 +1534,10 @@ function render() {
     if (actieveTab === naamVBlad()) h += renderV();
     else if (actieveTab === naamIBlad()) h += renderI();
     else if (actieveTab === BG) h += renderBG();
+    else if (actieveTab === 'Overzichten') h += renderOverzicht();
     else if (actieveTab === 'Wijzigingen') h += renderLog();
     else if (actieveTab === 'Oude lijst voertuigen') h += renderOud();
+    else if (actieveTab === 'Gebruikers') { h = renderGebruikers(); }
   }
   document.getElementById('oefenbalk').style.display = oefen ? 'block' : 'none';
   document.body.classList.toggle('oefenen', !!oefen);
@@ -1539,36 +1545,43 @@ function render() {
   document.getElementById('printTab').textContent = actieveTab;
   if (actieveTab === 'Invoer') koppelInvoer();
   if (actieveTab === 'Dashboard') koppelDashboard();
+  if (actieveTab === 'Gebruikers') koppelGebruikers();
+  if (actieveTab === 'Overzichten') koppelOverzicht();
+  toonBestandInfo();
 }
 
 // ---------- Dashboard ----------
 function renderDashboard() {
-  const jr = lopendJaar(), kj = komendeJarenTxt();
+  const jr = lopendJaar(), kj = komendeJarenTxt(), ro = isBeheerder() ? '' : ' readonly';
+  const knop = (c, t) => '<button data-scherm="' + c + '"' + (mag(c) ? '' : ' disabled title="Niet voor jouw rol"') + '>' + esc(t) + '</button>';
   const par = [['aanbet', 'Aanbetaling'], ['belet', 'Belettering'], ['opbouw', 'Opbouw'], ['slot', 'Slotbetaling'], ['slotJr', 'Slotbetaling na ... jaar'],
-    ['lev', 'Levensduur (jaar)'], [null, 'Afschrijftermijn (jaar) = levensduur min slotbetaling na ... jaar'], ['lease', 'Jaarlease (info)'], ['btw', 'BTW-percentage (Sport boeken we incl. btw)']];
+    ['lev', 'Levensduur (jaar)'], [null, 'Activeringsduur (jaar) = levensduur min slotbetaling na ... jaar min 1; afschrijven vanaf het jaar na de slotbetaling'], ['lease', 'Jaarlease (info)'], ['btw', 'BTW-percentage (Sport boeken we incl. btw)']];
   let rows = '';
   for (const [k, l] of par) {
     let cel;
-    if (!k) cel = '<td class="calc">' + P.afschr + ' (+' + P.slotJr + ')</td>';
+    if (!k) cel = '<td class="calc">' + P.afschr + ' (vanaf jaar ' + (P.slotJr + 2) + ')</td>';
     else {
       const x = S.p[k], shown = k === 'btw' ? String(r2(N(x) * 100)).replace('.', ',') + '%' : (['slotJr', 'lev'].includes(k) ? String(x) : '€ ' + fmtBedrag(N(x)));
-      cel = '<td><input data-par="' + k + '" value="' + esc(shown) + '"></td>';
+      cel = '<td><input data-par="' + k + '" value="' + esc(shown) + '"' + (isBeheerder() ? '' : ' readonly') + '></td>';
     }
     rows += '<tr><td style="width:420px">' + esc(l) + '</td>' + cel + '</tr>';
   }
   return '<div class="dash"><h1>Dashboard wagenpark</h1>' +
-    '<div class="rij"><b style="font-size:15px">Lopend jaar</b><b style="font-size:15px;width:80px">' + jr + '</b><button class="btn" data-act="jaar">Jaarovergang</button>' +
+    '<div class="rij"><b style="font-size:15px">Lopend jaar</b><b style="font-size:15px;width:80px">' + jr + '</b>' + (isBeheerder() ? '<button class="btn" data-act="jaar">Jaarovergang</button>' : '') +
     (oefen ? '<button class="oefenknop" data-act="oefenstop">Stoppen met oefenen</button>' : '<button class="oefenknop" data-act="oefen" title="Werken in een kopie: niets wordt bewaard">Oefenen</button>') + '</div>' +
     '<div class="klein">Wordt bij openen in een nieuw jaar automatisch opgehoogd (jaarovergang).</div>' +
     '<div class="blok"><div class="kop">LOPEND BOEKJAAR ' + jr + '</div><div class="knoppen">' +
-    '<button data-scherm="NV">Nieuw voertuig</button><button data-scherm="VV">Vervanging voertuig</button><button data-scherm="WV">Wijzigen voertuig</button></div></div>' +
+    knop('NV', 'Nieuw voertuig') + knop('VV', 'Vervanging voertuig') + knop('WV', 'Wijzigen voertuig') + '</div></div>' +
     '<div class="blok"><div class="kop">KOMENDE JAREN (' + (jr + 1) + ' en later)</div><div class="knoppen">' +
-    '<button data-scherm="IT">Voertuig vervangen ' + kj + '</button><button data-scherm="IW">Voertuig wijzigen ' + kj + '</button><button data-scherm="IA">Voertuig ' + kj + ' verwijderen</button></div></div>' +
-    '<div class="rij klein" style="margin-top:18px">Doorschuifregel: oud voertuig van <input class="ds" data-ds="doorschuifVan" value="' + esc(S.doorschuifVan) + '"> wordt (bij vervanging): <input class="ds" data-ds="doorschuifNaar" value="' + esc(S.doorschuifNaar) + '"></div>' +
+    knop('IT', 'Voertuig vervangen ' + kj) + knop('IW', 'Voertuig wijzigen ' + kj) + knop('IA', 'Voertuig ' + kj + ' verwijderen') + '</div></div>' +
+    '<div class="rij klein" style="margin-top:18px">Doorschuifregel: oud voertuig van <input class="ds" data-ds="doorschuifVan" value="' + esc(S.doorschuifVan) + '"' + ro + '> wordt (bij vervanging): <input class="ds" data-ds="doorschuifNaar" value="' + esc(S.doorschuifNaar) + '"' + ro + '></div>' +
+    (isBeheerder() ? '' : '<p class="klein">Jouw rol: ' + esc(ROLLEN[HUIDIG.rol].naam) + '. Grijze knoppen horen bij een andere rol; de instellingen zijn voor de applicatiebeheerder.</p>') +
     '<h2>Standaardbedragen lease-koop</h2><table class="par">' + rows + '</table></div>';
 }
 function koppelDashboard() {
-  document.querySelectorAll('[data-par]').forEach(el => el.addEventListener('change', () => {
+  if (!isBeheerder()) return;
+  document.querySelectorAll('[data-par]').forEach(el => el.addEventListener('change', async () => {
+    await ververs();
     const k = el.dataset.par; let s = el.value.replace('€', '').trim(), pct = s.endsWith('%');
     if (pct) s = s.slice(0, -1);
     let x = parseGetal(s);
@@ -1632,19 +1645,19 @@ function renderV() {
 // ---------- Voertuigen komende jaren ----------
 function renderI() {
   const jr = lopendJaar(), jaren = [jr + 1, jr + 2, jr + 3, jr + 4];
-  const kop = ['V-nummer', 'Kredietnr.', 'Gebruiksdoel', 'Soort aanschaf', 'Aanschafjaar', 'Afschrijftermijn', 'Einde levensduur', 'Te activeren', 'Jaar activering', 'Activanummer', 'Exploitatienr.', 'Jaarlease (info)', ...jaren, 'Opmerking'];
+  const kop = ['V-nummer', 'Kredietnr.', 'Gebruiksdoel', 'Soort aanschaf', 'Aanschafjaar', 'Afschrijftermijn', 'Einde levensduur', 'Te activeren', 'Jaar activering', 'Afschrijven vanaf', 'Activanummer', 'Exploitatienr.', 'Jaarlease (info)', ...jaren, 'Opmerking'];
   let h = '<h1>Voertuigen komende jaren ' + (jr + 1) + '-' + (jr + 4) + '</h1><table class="grid pdf"><thead><tr>' + kop.map(k => '<th>' + esc(k) + '</th>').join('') + '</tr></thead><tbody>';
   const tot = { teact: 0, j: [0, 0, 0, 0] };
   for (const i of S.vi) {
     const fl = activaVlag(i.nr, i.activa);
     const acls = fl === 1 ? 'gl' : fl === 2 ? 'gr' : i.activaGeel ? 'gl' : '';
     const afs = viAfschr(i);
-    const afsTxt = i.reg === 'Lease-koop' ? afs + ' (+' + viDL(i) + ')' : afs;
-    h += '<tr>' + td(i.nr) + td(i.kred) + td(i.doel) + td(i.reg) + td(i.jaar) + '<td class="n">' + esc(afsTxt ?? '') + '</td>' + td(viEinde(i)) + td(viTeact(i), 'b') + td(viActjr(i)) +
+    const afsTxt = i.reg === 'Lease-koop' ? afs + ' (+' + (viDL(i) + 1) + ')' : afs;
+    h += '<tr>' + td(i.nr) + td(i.kred) + td(i.doel) + td(i.reg) + td(i.jaar) + '<td class="n">' + esc(afsTxt ?? '') + '</td>' + td(viEinde(i)) + td(viTeact(i), 'b') + td(viActjr(i)) + td(viAfschrVanaf(i)) +
       td(i.activa, '', acls) + td(i.expl) + td(viJlease(i), 'b') + jaren.map(y => td(viJaarBedrag(i, y), 'b')).join('') + td(i.opm) + '</tr>';
     tot.teact += N(viTeact(i)); jaren.forEach((y, k) => tot.j[k] += viJaarBedrag(i, y));
   }
-  h += '<tr class="leeg"><td colspan="17"></td></tr><tr class="tot"><td colspan="7">Totaal</td>' + td(tot.teact, 'b') + '<td colspan="4"></td>' + tot.j.map(x => td(x, 'b')).join('') + '<td></td></tr></tbody></table>';
+  h += '<tr class="leeg"><td colspan="17"></td></tr><tr class="tot"><td colspan="7">Totaal</td>' + td(tot.teact, 'b') + '<td colspan="5"></td>' + tot.j.map(x => td(x, 'b')).join('') + '<td></td></tr></tbody></table>';
   h += '<h2>Toelichting</h2>' + [
     'Eén regel per V-nummer: het eerstvolgende voertuig. Volgorde: aanschafjaar, daarna V-nummer. Geel = activanummer nog invullen of aanpassen.',
     'Te activeren: lease-koop = aanbetaling + belettering + opbouw + slotbetaling; koop = koopprijs (invullen; Sport incl. btw).',
@@ -1680,11 +1693,86 @@ function renderOud() {
   return h + '</tbody></table>';
 }
 
+// ---------- Overzichten (los te presenteren, af te drukken en als PDF) ----------
+let ovSoort = 'ingebruik', ovDatum = null;
+const OV_SOORTEN = [['ingebruik', 'Voertuigen in gebruik per peildatum (financiële administratie)'], ['tevervangen', 'Te vervangen in het lopende jaar'],
+  ['toekomst', 'Toekomstig aan te schaffen of te leasen'], ['buiten', 'Buiten gebruik gestelde voertuigen']];
+// afschrijving: koop vanaf het jaar na aanschaf; lease-koop vanaf het jaar na de slotbetaling (activering), activeringsduur = levensduur - (activeringsjaar - aanschafjaar) - 1
+function vAfschr(v) {
+  if (v.wijze === 'Lease-koop') { const a = N(v.actjr); return a ? { vanaf: a + 1, duur: N(v.lev) - (a - N(v.jaar)) - 1 } : { vanaf: null, duur: null }; }
+  if (v.wijze === 'Koop') return { vanaf: N(v.jaar) ? N(v.jaar) + 1 : null, duur: ev(v.lev) };
+  return { vanaf: null, duur: null };
+}
+function bgDatum(g) { return typeof g.datum === 'string' ? g.datum : isNum(g.datum) ? String(g.datum) : ''; }
+function renderOverzicht() {
+  if (!ovDatum) ovDatum = isoDatum(vandaag());
+  const jr = lopendJaar();
+  let h = '<div class="noprint rij" style="margin-bottom:8px"><label>Overzicht <select id="ovSoort">' + OV_SOORTEN.map(([k, t]) => '<option value="' + k + '"' + (k === ovSoort ? ' selected' : '') + '>' + esc(t) + '</option>').join('') + '</select></label>' +
+    (ovSoort === 'ingebruik' ? ' <label>Peildatum <input type="date" id="ovDatum" value="' + ovDatum + '"></label>' : '') + '</div>';
+  if (ovSoort === 'ingebruik') {
+    const d = ovDatum, y = Number(d.slice(0, 4));
+    const kop = ['V-nummer', 'Kredietnr.', 'Kenteken', 'Gebruiksdoel', 'Soort aanschaf', 'Berijder', 'Aanschafjaar', 'In gebruik sinds', 'Aanschafwaarde', 'Econ. levensduur', 'Afschrijven vanaf', 'Afschrijftermijn', 'Activakaart', 'Exploitatienr.', 'Op peildatum'];
+    const rijen = [];
+    const startOk = v => v.inGebruik ? v.inGebruik <= d : N(v.jaar) > 0 && N(v.jaar) <= y;
+    for (const v of S.v1) if (startOk(v)) rijen.push([v, 'In gebruik']);
+    for (const g of S.bg) {
+      const bd = bgDatum(g), v = g.org || { nr: g.nr, kred: g.kred, kent: g.kent, doel: g.doel, jaar: g.jaar, activa: g.activa };
+      const nogInGebruik = bd.length === 10 ? bd > d : bd.length === 4 ? Number(bd) > y : false;   // alleen een jaar bekend: tot 1 januari van dat jaar
+      if (nogInGebruik && startOk(v)) rijen.push([v, 'Later buiten gebruik (' + (bd.length === 10 ? nlDatum(bd) : bd) + ')']);
+    }
+    rijen.sort((a, b) => cmpVal(a[0].nr, b[0].nr));
+    let tot = 0;
+    h += '<h1>Voertuigen in gebruik per ' + nlDatum(d) + '</h1><table class="grid pdf"><thead><tr>' + kop.map(k => '<th>' + esc(k) + '</th>').join('') + '</tr></thead><tbody>';
+    for (const [v, st] of rijen) {
+      const a = vAfschr(v), w = v.wijze ? vKost(v) : null; if (isNum(w)) tot += w;
+      h += '<tr>' + td(v.nr) + td(v.kred) + td(v.kent) + td(v.doel) + td(v.wijze) + td(v.ber) + td(v.jaar) + td(v.inGebruik ? nlDatum(v.inGebruik) : '') + td(w, 'b') + td(v.lev) + td(a.vanaf) + td(a.duur) + td(v.activa) + td(v.expl) + td(st, '', st === 'In gebruik' ? '' : 'or') + '</tr>';
+    }
+    h += '<tr class="tot"><td colspan="8">Totaal (' + rijen.length + ' voertuigen)</td>' + td(tot, 'b') + '<td colspan="6"></td></tr></tbody></table>';
+    h += '<h2>Buiten gebruik gesteld (met datum buiten gebruik)</h2>' + bgTabel();
+    h += ['Peildatum: voertuigen die op die datum in gebruik waren. Oranje = inmiddels buiten gebruik gesteld.',
+      "In gebruik sinds: de datum van 'Bevestigen' bij Vervanging voertuig (vanaf deze versie). Is die leeg, dan telt het aanschafjaar.",
+      'Afschrijving koop: vanaf het jaar na aanschaf. Lease-koop: economische levensduur ' + P.lev + ' jaar; afschrijven vanaf het jaar na de slotbetaling (activering), activeringsduur = levensduur min de jaren tot activering min 1 (standaard ' + P.afschr + ' jaar).',
+      'Oude buiten-gebruik-regels met alleen een jaar: het voertuig telt mee tot 1 januari van dat jaar.']
+      .map(s => '<p class="toel">' + esc(s) + '</p>').join('');
+  } else if (ovSoort === 'tevervangen') {
+    h += '<h1>Te vervangen in ' + jr + '</h1><table class="grid d2 pdf"><thead><tr>' + V_KOLOM.map(k => '<th>' + esc(V_KOP2[k[0]] || k[1]) + '</th>').join('') + '</tr></thead><tbody>' +
+      S.v2.map(v => vRij(v, false)).join('') + totRij(S.v2, 'Totaal te vervangen ' + jr) + '</tbody></table>' +
+      "<p class=\"toel\">Ramingen (Sport incl. btw). Lichtgroen = werkelijke prijs verwerkt door de financiële administratie.</p>";
+  } else if (ovSoort === 'toekomst') {
+    const kop = ['V-nummer', 'Kredietnr.', 'Gebruiksdoel', 'Soort aanschaf', 'Aanschafjaar', 'Te activeren (raming)', 'Jaar activering', 'Afschrijven vanaf', 'Afschrijftermijn', 'Jaarlease (info)', 'Exploitatienr.', 'Opmerking'];
+    const lijst = S.vi.filter(i => (i.reg === 'Koop' || i.reg === 'Lease-koop') && !vervallen(i)).sort((a, b) => N(a.jaar) - N(b.jaar) || cmpVal(a.nr, b.nr));
+    h += '<h1>Toekomstig aan te schaffen of te leasen (' + (jr + 1) + ' en later)</h1><table class="grid pdf"><thead><tr>' + kop.map(k => '<th>' + esc(k) + '</th>').join('') + '</tr></thead><tbody>';
+    let tot = 0;
+    for (const i of lijst) {
+      tot += N(viTeact(i));
+      h += '<tr>' + td(i.nr) + td(i.kred) + td(i.doel) + td(i.reg) + td(i.jaar) + td(viTeact(i), 'b') + td(viActjr(i)) + td(viAfschrVanaf(i)) + td(viAfschr(i)) + td(viJlease(i), 'b') + td(i.expl) + td(i.opm) + '</tr>';
+    }
+    h += '<tr class="tot"><td colspan="5">Totaal (' + lijst.length + ' voertuigen)</td>' + td(tot, 'b') + '<td colspan="6"></td></tr></tbody></table>' +
+      '<p class="toel">Ramingen van financieel beleid. Lease-koop: afschrijftermijn = activeringsduur (economische levensduur ' + P.lev + ' jaar).</p>';
+  } else {
+    h += '<h1>Buiten gebruik gestelde voertuigen</h1>' + bgTabel();
+  }
+  return h;
+}
+function bgTabel() {
+  const lijst = S.bg.slice().sort((a, b) => cmpTxt(bgDatum(b), bgDatum(a)) || cmpVal(a.nr, b.nr));
+  let h = '<table class="grid pdf"><thead><tr>' + ['V-nummer', 'Kredietnr.', 'Kenteken', 'Gebruiksdoel', 'Soort aanschaf', 'Aanschafjaar', 'Aanschafwaarde', 'Datum buiten gebruik', 'Activakaart'].map(k => '<th>' + k + '</th>').join('') + '</tr></thead><tbody>';
+  for (const g of lijst) {
+    const bd = bgDatum(g), o = g.org;
+    h += '<tr>' + td(g.nr) + td(g.kred) + td(g.kent) + td(g.doel) + td(o ? o.wijze : '') + td(g.jaar) + td(o && o.wijze ? vKost(o) : '', 'b') + td(bd.length === 10 ? nlDatum(bd) : bd, '', bd ? '' : 'gl') + td(g.activa) + '</tr>';
+  }
+  return h + '</tbody></table>';
+}
+function koppelOverzicht() {
+  document.getElementById('ovSoort').onchange = e => { ovSoort = e.target.value; render(); };
+  const d = document.getElementById('ovDatum'); if (d) d.onchange = () => { if (d.value) { ovDatum = d.value; render(); } };
+}
+
 // ---------- Invoer ----------
 function renderInvoer() {
   const L = keuzelijsten();
-  let h = '<div class="invoer"><h1>' + esc(F.def.titel) + '</h1><div class="knoppen"><button class="ok" data-act="ok">Bevestigen</button>' +
-    (F.def.extra ? '<button class="wk" data-act="extra">' + esc(F.def.extra.tekst) + '</button>' : '') +
+  let h = '<div class="invoer"><h1>' + esc(F.def.titel) + '</h1><div class="knoppen">' + (F.code !== 'VV' || mag('VVok') ? '<button class="ok" data-act="ok">Bevestigen</button>' : '') +
+    (F.def.extra && mag('WP') ? '<button class="wk" data-act="extra">' + esc(F.def.extra.tekst) + '</button>' : '') +
     '<button data-act="terug">Terug naar dashboard</button></div><p class="notitie" style="font-style:italic">Vul de gele cellen in en klik op Bevestigen. Rood = nog invullen.</p><table>';
   for (const v of F.def.velden) {
     const cls = (F.rood.has(v.nm) ? 'rood' : '') + (v.grijs ? ' grijs' : '');
@@ -1731,23 +1819,23 @@ function koppelInvoer() {
 }
 
 // ---------- klikken ----------
-document.addEventListener('click', e => {
+document.addEventListener('click', async e => {
   const t = e.target.closest('[data-tab],[data-act],[data-scherm]');
   if (!t) return;
   if (t.dataset.tab) {
     if (t.dataset.tab !== 'Invoer' && F && actieveTab === 'Invoer') { /* invulscherm blijft bewaard */ }
     actieveTab = t.dataset.tab; render(); return;
   }
-  if (t.dataset.scherm) { toonScherm(t.dataset.scherm); return; }
+  if (t.dataset.scherm) { if (!mag(t.dataset.scherm)) return melding('Dit hoort niet bij jouw rol.'); await ververs(); toonScherm(t.dataset.scherm); return; }
   switch (t.dataset.act) {
     case 'dash': actieveTab = 'Dashboard'; render(); break;
     case 'print': afdrukken(); break;
     case 'pdf': maakPdf(); break;
-    case 'jaar': jaarovergangHandmatig(); break;
-    case 'ok': syncInvoer(); voerUit(F.def.ok); break;
-    case 'extra': syncInvoer(); voerUit(F.def.extra.actie); break;
+    case 'jaar': if (isBeheerder()) { await ververs(); jaarovergangHandmatig(); } break;
+    case 'ok': if (F.code === 'VV' && !mag('VVok')) return melding('Dit hoort niet bij jouw rol.'); syncInvoer(); await ververs(); voerUit(F.def.ok); break;
+    case 'extra': syncInvoer(); await ververs(); voerUit(F.def.extra.actie); break;
     case 'terug': sluitScherm(); break;
-    case 'oefen': oefenenStarten(); break;
+    case 'oefen': await ververs(); oefenenStarten(); break;
     case 'oefenstop': oefenenStoppen(); break;
   }
 });
@@ -1804,73 +1892,334 @@ function maakPdf() {
   doc.save(titel.replace(/[\\/:*?"<>|&]/g, '').replace(/\s+/g, ' ') + ' ' + datum + '.pdf');
 }
 
-// ---------- openen en opslaan (.json) ----------
-function toonBestandInfo() {
-  document.getElementById('fileInfo').innerHTML = (oefen ? '<b>OEFENEN</b> · ' : '') + (bestandNaam ? 'Bestand: ' + esc(bestandNaam) : 'Startgegevens (nog geen .json geopend)') +
-    (gewijzigd ? ' <span class="dirty">● niet opgeslagen wijzigingen</span>' : '');
+
+'use strict';
+// ================= Databestand, inloggen en bevoegdheden (zoals bij begrotingswijzigingen) =================
+// Het databestand (wagenpark-data.json) staat op de netwerkschijf in jaarrekening\mva\stambestand voertuigen.
+// Iedereen werkt in hetzelfde bestand. Na elke actie wordt het direct bewaard.
+const DATABESTAND = 'wagenpark-data.json';
+const DATAMAP = 'jaarrekening\\mva\\stambestand voertuigen';
+const ROLLEN = {
+  beheerder: { naam: 'Applicatiebeheerder (alles)', mag: [] },
+  beleid: { naam: 'Financieel beleid (ramingen)', mag: ['NV', 'IT', 'IA'] },
+  admin: { naam: 'Financiële administratie (werkelijke bedragen)', mag: ['VV', 'VVok', 'WP'] }
+};
+// Financieel beleid: raadplegen, ramingen opvoeren (Nieuw voertuig, Voertuig vervangen jj-jj) en verwijderen (Voertuig jj-jj verwijderen).
+// Financiële administratie: raadplegen, werkelijke prijzen en in gebruik nemen bij voertuigen die in het lopende jaar vervangen worden.
+// Wijzigen, jaarovergang, instellingen en gebruikers: alleen de applicatiebeheerder.
+let HUIDIG = null, bestandHandle = null, bestandTijd = 0, bewaarStatus = '', bewaarTimer = null, voorpagina = 'start', laatsteHandle = null;
+const isBeheerder = () => HUIDIG?.rol === 'beheerder';
+const mag = (actie) => !!HUIDIG && (!!oefen || HUIDIG.rol === 'beheerder' ||   // oefenen: alles mag (kopie)
+   (ROLLEN[HUIDIG.rol]?.mag || []).includes(actie));
+const hex = (buf) => [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
+const uid = () => hex(crypto.getRandomValues(new Uint8Array(8)));
+const nuIso = () => new Date().toISOString();
+async function hashWachtwoord(pw, zout) {
+  const sleutel = await crypto.subtle.importKey('raw', new TextEncoder().encode(pw), 'PBKDF2', false, ['deriveBits']);
+  return hex(await crypto.subtle.deriveBits({ name: 'PBKDF2', salt: new TextEncoder().encode(zout), iterations: 150000, hash: 'SHA-256' }, sleutel, 256));
 }
-function laadStand(obj, naam) {
-  const s = obj;
-  if (!s || !Array.isArray(s.vi) || !s.p) throw new Error('Dit is geen wagenpark-bestand.');
+async function zetWachtwoord(g, pw) { g.zout = hex(crypto.getRandomValues(new Uint8Array(16))); g.hash = await hashWachtwoord(pw, g.zout); }
+const sessieSleutel = () => 'wp-sessie-' + (bestandHandle?.name || '');
+function logBeheer(tekst) {
+  const nu = new Date();
+  S.log.push([isoDatum(nu) + 'T' + nu.toTimeString().slice(0, 8), gebruiker(), tekst, 'Gebruikers', '', '', '', '']);
+}
+
+// ---------- laatst gebruikte bestand onthouden (IndexedDB) ----------
+const idb = {
+  db: () => new Promise((res, rej) => { const r = indexedDB.open('wagenpark', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }),
+  async get(k) { try { const d = await this.db(); return await new Promise(res => { const r = d.transaction('kv').objectStore('kv').get(k); r.onsuccess = () => res(r.result); r.onerror = () => res(null); }); } catch { return null; } },
+  async set(k, v) { try { const d = await this.db(); d.transaction('kv', 'readwrite').objectStore('kv').put(v, k); } catch { } }
+};
+
+// ---------- databestand lezen ----------
+function normaliseer(s) {
+  if (!s || !Array.isArray(s.vi) || !s.p) throw new Error('Dit is geen databestand voor wagenparkbeheer.');
   if (!s.v1) { s.v1 = (s.voertuigen || []).filter(v => v.status === 'In gebruik'); s.v2 = (s.voertuigen || []).filter(v => v.status !== 'In gebruik'); delete s.voertuigen; }
   s.bg = s.bg || []; s.log = s.log || []; s.archief = s.archief || []; s.geschrapt = s.geschrapt || []; s.oudeLijst = s.oudeLijst || [[]];
-  S = s; F = null; bestandNaam = naam || ''; gewijzigd = false;
-  const zonderStand = () => JSON.stringify(Object.assign({}, S, { stand: null }));
-  const voor = zonderStand();
+  s.gebruikers = s.gebruikers || [];
+  for (const g of s.gebruikers) if (!ROLLEN[g.rol]) g.rol = 'beleid';
+  return s;
+}
+async function leesBestand(h) {
+  const f = await h.getFile();
+  const d = normaliseer(JSON.parse(await f.text()));
+  bestandTijd = f.lastModified;
+  return d;
+}
+async function vraagRechten(h) {
+  const opt = { mode: 'readwrite' };
+  if ((await h.queryPermission(opt)) === 'granted') return true;
+  try { return (await h.requestPermission(opt)) === 'granted'; } catch { return false; }
+}
+function controleerBrowser() {
+  if (!window.showOpenFilePicker) { melding('Deze browser kan het databestand niet openen en bewaren.\nGebruik Microsoft Edge of Google Chrome.'); return false; }
+  return true;
+}
+async function openBestand(h) {
+  try {
+    if (!controleerBrowser()) return;
+    if (!h) {
+      const laatste = await idb.get('laatste');
+      [h] = await window.showOpenFilePicker({ id: 'wp-data', ...(laatste ? { startIn: laatste } : {}), types: [{ description: 'Databestand wagenpark', accept: { 'application/json': ['.json'] } }] });
+      if (h.name !== DATABESTAND && !vraag('Let op: je koos "' + h.name + '".\n\nHet echte databestand heet "' + DATABESTAND + '" en staat in ' + DATAMAP + '.\nEen bestand met (1), kopie of een datum in de naam is meestal een kopie: dan zien je collega\'s jouw werk niet.\n\nOK = toch dit bestand openen')) return;
+    }
+    if (!(await vraagRechten(h))) return melding('Geen toestemming om het databestand te lezen en te bewaren.');
+    S = await leesBestand(h); bestandHandle = h;
+    await idb.set('laatste', h);
+    naLaden();
+  } catch (e) { if (e.name !== 'AbortError') melding('Openen mislukt: ' + e.message); }
+}
+// Nieuw databestand: startgegevens (uit de Excel) + eerste applicatiebeheerder. Een bestaand bestand wordt nooit overschreven.
+async function nieuwBestand() {
+  try {
+    if (!controleerBrowser()) return;
+    const h = await window.showSaveFilePicker({ id: 'wp-data', suggestedName: DATABESTAND, types: [{ description: 'Databestand wagenpark', accept: { 'application/json': ['.json'] } }] });
+    const bestaand = await h.getFile();
+    if (bestaand.size > 0) return melding('Gestopt: "' + h.name + '" bestaat al. Er is niets overschreven.\n\nWil je met dit bestand werken? Kies dan "Databestand openen".');
+    S = normaliseer(JSON.parse(document.getElementById('initData').textContent));
+    bestandHandle = h; bestandTijd = 0;
+    await bewaarNu(true);
+    await idb.set('laatste', h);
+    naLaden();
+  } catch (e) { if (e.name !== 'AbortError') melding('Aanmaken mislukt: ' + e.message); }
+}
+function naLaden() {
+  HUIDIG = null; F = null; oefen = null;
+  const id = sessionStorage.getItem(sessieSleutel());
+  const g = S.gebruikers.find(x => x.id === id && x.actief !== false);
+  if (g && !g.moetWijzigen) return naInloggen(g);
+  voorpagina = S.gebruikers.length ? 'login' : 'eersteBeheerder';
+  render();
+}
+// Na inloggen: zoals bij openen van de Excel (wijzigingen vastleggen, komende jaren bijwerken, jaarovergang)
+async function naInloggen(g) {
+  HUIDIG = g; sessionStorage.setItem(sessieSleutel(), g.id);
+  try { localStorage.setItem('wp-laatste-gebruiker', g.id); } catch { }
+  g.laatstIngelogd = nuIso();
+  const voor = JSON.stringify(S);
   const m = bijOpenen();
   sorteerV();
-  if (zonderStand() !== voor) gewijzigd = true;
   actieveTab = 'Dashboard';
-  toonBestandInfo(); render();
+  if (JSON.stringify(S) !== voor) await bewaarNu();
+  render();
   if (m) melding(m);
 }
-function standVoorOpslaan() { return JSON.stringify(Object.assign({ versie: 1, opgeslagen: new Date().toISOString() }, S), null, 1); }
-async function opslaan(alsNieuw) {
-  if (oefen) return melding('Je bent aan het oefenen: er wordt niets bewaard.\nKlik op "Stoppen met oefenen" om terug te gaan naar de echte gegevens.');
-  const data = standVoorOpslaan();
+function uitloggen() {
+  if (oefen) { S = JSON.parse(oefen.S); oefen = null; }
+  sessionStorage.removeItem(sessieSleutel()); HUIDIG = null; F = null; voorpagina = 'login'; render();
+}
+
+// ---------- bewaren ----------
+// Vóór elke actie: heeft een collega intussen bewaard? Dan eerst de nieuwste gegevens inlezen.
+async function ververs() {
+  if (oefen || !bestandHandle) return;
   try {
-    if (window.showSaveFilePicker && (alsNieuw || !bestandHandle)) {
-      bestandHandle = await window.showSaveFilePicker({ suggestedName: bestandNaam || 'wagenpark.json', types: [{ description: 'Wagenpark (.json)', accept: { 'application/json': ['.json'] } }] });
-      bestandNaam = bestandHandle.name;
+    const f = await bestandHandle.getFile();
+    if (bestandTijd && f.lastModified !== bestandTijd) {
+      S = normaliseer(JSON.parse(await f.text())); bestandTijd = f.lastModified;
+      HUIDIG = S.gebruikers.find(g => g.id === HUIDIG?.id) || HUIDIG;
+      if (actieveTab !== 'Invoer') render();
     }
-    if (bestandHandle) {
-      const w = await bestandHandle.createWritable(); await w.write(data); await w.close();
-    } else {
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(new Blob([data], { type: 'application/json' }));
-      a.download = bestandNaam || 'wagenpark.json'; a.click();
-      setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-      if (!bestandNaam) bestandNaam = 'wagenpark.json';
-    }
-    gewijzigd = false; toonBestandInfo();
-  } catch (e) { if (e.name !== 'AbortError') melding('Opslaan is niet gelukt: ' + e.message); }
+  } catch { }
 }
-async function openen() {
+function bewaar() { if (oefen) return; clearTimeout(bewaarTimer); bewaarStatus = 'Bewaren…'; toonBestandInfo(); bewaarTimer = setTimeout(() => bewaarNu(), 200); }
+async function bewaarNu(eerste) {
+  clearTimeout(bewaarTimer);
+  if (oefen || !bestandHandle) return;
+  try {
+    if (!eerste && bestandTijd) {
+      const f = await bestandHandle.getFile();
+      if (f.lastModified !== bestandTijd) {         // collega heeft net bewaard: niets overschrijven
+        S = normaliseer(JSON.parse(await f.text())); bestandTijd = f.lastModified;
+        HUIDIG = S.gebruikers.find(g => g.id === HUIDIG?.id) || HUIDIG;
+        F = null; render();
+        return melding('Een collega heeft net ook iets bewaard. Jouw laatste actie is NIET bewaard; je ziet nu de nieuwste gegevens.\nVoer je actie opnieuw uit.');
+      }
+    }
+    S.bewaard = nuIso(); S.bewaardDoor = HUIDIG?.naam || '';
+    const w = await bestandHandle.createWritable();
+    await w.write(JSON.stringify(S, null, 1));
+    await w.close();
+    bestandTijd = (await bestandHandle.getFile()).lastModified;
+    bewaarStatus = 'Bewaard om ' + new Date().toLocaleTimeString('nl-NL');
+  } catch (e) {
+    bewaarStatus = 'BEWAREN MISLUKT';
+    melding('Bewaren mislukt: ' + e.message + '\n\nDownload voor de zekerheid een reservekopie (tabblad Gebruikers).');
+  }
+  toonBestandInfo();
+}
+function reservekopie() {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(S, null, 1)], { type: 'application/json' }));
+  a.download = 'wagenpark-data reservekopie ' + nlDatum(isoDatum(vandaag())) + '.json'; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+function toonBestandInfo() {
+  const el = document.getElementById('fileInfo'); if (!el) return;
+  el.innerHTML = (oefen ? '<b>OEFENEN</b> · niets wordt bewaard' : bestandHandle ? 'Databestand: ' + esc(bestandHandle.name) + (bewaarStatus ? ' · ' + esc(bewaarStatus) : '') : '');
+  const u = document.getElementById('userInfo');
+  u.innerHTML = HUIDIG ? esc(HUIDIG.naam) + ' (' + esc(ROLLEN[HUIDIG.rol].naam.split(' (')[0].toLowerCase()) + ') <button data-act="wwijzig">Wachtwoord</button> <button data-act="uitlog">Uitloggen</button>' : '';
+}
+
+// ---------- voorpagina's: start, inloggen, eerste beheerder ----------
+function renderVoorpagina() {
+  document.getElementById('tabs').innerHTML = '';
+  document.getElementById('oefenbalk').style.display = 'none';
+  toonBestandInfo();
+  let h = '<div class="kaart">';
+  if (!bestandHandle) {
+    h += '<h1>Wagenparkbeheer</h1><p>De gegevens staan in het databestand <b>' + DATABESTAND + '</b> in de map <b>' + esc(DATAMAP) + '</b>. Iedereen werkt in hetzelfde bestand; alles wordt direct bewaard.</p>' +
+      (laatsteHandle ? '<p><button class="primair" data-act="laatste">Verder met ' + esc(laatsteHandle.name) + '</button></p>' : '') +
+      '<p><button class="primair" data-act="openbestand">Databestand openen</button></p>' +
+      '<p class="klein">Eerste keer (alleen applicatiebeheerder): <button data-act="nieuwbestand">Nieuw databestand aanmaken</button> — maakt het bestand met de gegevens uit de Excel. Een bestaand bestand wordt nooit overschreven.</p>' +
+      '<p class="klein">Werkt in Microsoft Edge en Google Chrome.</p>';
+  } else if (voorpagina === 'eersteBeheerder') {
+    h += '<h1>Eerste applicatiebeheerder</h1><p>Dit databestand heeft nog geen gebruikers. Maak eerst je eigen account als applicatiebeheerder. Daarna voeg je collega\'s toe via het tabblad <b>Gebruikers</b>.</p>' +
+      '<div class="veld"><label>Naam (zoals in het logboek)</label><input id="eNaam"></div><div class="veld"><label>Wachtwoord (min. 8 tekens)</label><input id="ePw1" type="password" autocomplete="new-password"></div>' +
+      '<div class="veld"><label>Nog een keer</label><input id="ePw2" type="password" autocomplete="new-password"></div><p><button class="primair" data-act="eersteok">Account aanmaken</button></p>';
+  } else if (voorpagina === 'nieuwWachtwoord') {
+    h += '<h1>Kies een eigen wachtwoord</h1><p>Je hebt een tijdelijk wachtwoord gekregen. Kies nu je eigen wachtwoord.</p>' +
+      '<div class="veld"><label>Nieuw wachtwoord (min. 8 tekens)</label><input id="wPw1" type="password" autocomplete="new-password"></div><div class="veld"><label>Nog een keer</label><input id="wPw2" type="password" autocomplete="new-password"></div>' +
+      '<p><button class="primair" data-act="nieuwwwok">Opslaan</button></p>';
+  } else {
+    let laatste = ''; try { laatste = localStorage.getItem('wp-laatste-gebruiker') || ''; } catch { }
+    const actief = S.gebruikers.filter(g => g.actief !== false).sort((a, b) => a.naam.localeCompare(b.naam));
+    h += '<h1>Inloggen</h1><div class="veld"><label>Naam</label><select id="lNaam">' + actief.map(g => '<option value="' + g.id + '"' + (g.id === laatste ? ' selected' : '') + '>' + esc(g.naam) + '</option>').join('') + '</select></div>' +
+      '<div class="veld"><label>Wachtwoord</label><input id="lPw" type="password" autocomplete="current-password"></div><div class="klein" id="lFout" style="color:#c00"></div>' +
+      '<p><button class="primair" data-act="loginok">Inloggen</button></p><p class="klein">Wachtwoord vergeten? Vraag de applicatiebeheerder om een nieuw tijdelijk wachtwoord.</p>' +
+      '<p class="klein">Databestand: <b>' + esc(bestandHandle.name) + '</b>' + (S.bewaard ? ' · laatst bewaard ' + new Date(S.bewaard).toLocaleString('nl-NL', { dateStyle: 'short', timeStyle: 'short' }) + (S.bewaardDoor ? ' door ' + esc(S.bewaardDoor) : '') : '') +
+      ' · <button data-act="openbestand">Ander bestand</button></p>';
+  }
+  document.getElementById('sheets').innerHTML = h + '</div>';
+  const pw = document.getElementById('lPw'); if (pw) { pw.focus(); pw.onkeydown = e => { if (e.key === 'Enter') inloggen(); }; }
+}
+let wachtOpNieuw = null;
+async function inloggen() {
+  const g = S.gebruikers.find(x => x.id === document.getElementById('lNaam').value);
+  if (!g || (await hashWachtwoord(document.getElementById('lPw').value, g.zout)) !== g.hash) { document.getElementById('lFout').textContent = 'Naam of wachtwoord onjuist.'; return; }
+  try { S = await leesBestand(bestandHandle); } catch { }                 // altijd de laatste stand
+  const g2 = S.gebruikers.find(x => x.id === g.id) || g;
+  if (g2.moetWijzigen) { wachtOpNieuw = g2; voorpagina = 'nieuwWachtwoord'; render(); return; }
+  naInloggen(g2);
+}
+async function eersteBeheerder() {
+  const naam = document.getElementById('eNaam').value.trim(), a = document.getElementById('ePw1').value, b = document.getElementById('ePw2').value;
+  if (!naam) return melding('Vul je naam in.');
+  if (a.length < 8) return melding('Kies een wachtwoord van minimaal 8 tekens.');
+  if (a !== b) return melding('De wachtwoorden zijn niet gelijk.');
+  const g = { id: uid(), naam, rol: 'beheerder', actief: true, aangemaakt: nuIso() };
+  await zetWachtwoord(g, a);
+  S.gebruikers.push(g); HUIDIG = g; logBeheer('Eerste applicatiebeheerder aangemaakt: ' + naam);
+  await bewaarNu();
+  naInloggen(g);
+}
+async function nieuwWachtwoordOk() {
+  const a = document.getElementById('wPw1').value;
+  if (a.length < 8) return melding('Minimaal 8 tekens.');
+  if (a !== document.getElementById('wPw2').value) return melding('De wachtwoorden zijn niet gelijk.');
+  await zetWachtwoord(wachtOpNieuw, a); wachtOpNieuw.moetWijzigen = false;
+  HUIDIG = wachtOpNieuw; logBeheer('Wachtwoord gewijzigd door ' + wachtOpNieuw.naam);
+  await bewaarNu();
+  naInloggen(wachtOpNieuw);
+}
+async function eigenWachtwoord() {
   if (oefen) return melding('Stop eerst met oefenen.');
-  if (gewijzigd && !vraag('Er zijn niet opgeslagen wijzigingen. Toch een ander bestand openen?')) return;
-  if (window.showOpenFilePicker) {
-    try {
-      const [h] = await window.showOpenFilePicker({ types: [{ description: 'Wagenpark (.json)', accept: { 'application/json': ['.json'] } }] });
-      const tekst = await (await h.getFile()).text();
-      laadStand(JSON.parse(tekst), h.name); bestandHandle = h;
-    } catch (e) { if (e.name !== 'AbortError') melding('Openen is niet gelukt: ' + e.message); }
-  } else document.getElementById('fileInput').click();
+  const a = prompt('Nieuw wachtwoord (min. 8 tekens):'); if (a === null) return;
+  if (a.length < 8) return melding('Minimaal 8 tekens.');
+  if (prompt('Nog een keer:') !== a) return melding('De wachtwoorden zijn niet gelijk.');
+  await ververs();
+  const g = S.gebruikers.find(x => x.id === HUIDIG.id);
+  await zetWachtwoord(g, a); HUIDIG = g; logBeheer('Wachtwoord gewijzigd door ' + g.naam);
+  await bewaarNu(); melding('Je wachtwoord is gewijzigd.');
 }
-document.getElementById('fileInput').addEventListener('change', async e => {
-  const f = e.target.files[0]; if (!f) return;
-  try { laadStand(JSON.parse(await f.text()), f.name); bestandHandle = null; } catch (er) { melding('Openen is niet gelukt: ' + er.message); }
-  e.target.value = '';
+
+// ---------- tabblad Gebruikers (alleen applicatiebeheerder) ----------
+function renderGebruikers() {
+  if (!isBeheerder()) return '';
+  const rolOpties = r => Object.entries(ROLLEN).map(([k, v]) => '<option value="' + k + '"' + (k === r ? ' selected' : '') + '>' + v.naam + '</option>').join('');
+  return '<h1>Gebruikers</h1><p class="klein"><b>Applicatiebeheerder</b>: alles, ook wijzigen, werkelijke prijzen, jaarovergang, standaardbedragen, doorschuifregel en gebruikers beheren. ' +
+    '<b>Financieel beleid</b>: alles raadplegen, ramingen opvoeren (Nieuw voertuig, Voertuig vervangen jj-jj) en verwijderen (Voertuig jj-jj verwijderen). ' +
+    '<b>Financiële administratie</b>: alles raadplegen, bij voertuigen die in het lopende jaar vervangen worden de werkelijke prijzen verwerken en het voertuig in gebruik nemen (Vervanging voertuig). ' +
+    'Iedereen mag raadplegen, afdrukken, PDF maken en oefenen.</p>' +
+    '<table class="grid"><thead><tr><th>Naam</th><th>Rol</th><th>Actief</th><th>Laatst ingelogd</th><th></th></tr></thead><tbody>' +
+    S.gebruikers.map(g => '<tr><td>' + esc(g.naam) + (g.id === HUIDIG.id ? ' <span class="klein">(jij)</span>' : '') + '</td><td><select data-grol="' + g.id + '">' + rolOpties(g.rol) + '</select></td>' +
+      '<td><input type="checkbox" data-gactief="' + g.id + '"' + (g.actief !== false ? ' checked' : '') + '></td><td>' + (g.laatstIngelogd ? new Date(g.laatstIngelogd).toLocaleString('nl-NL') : '') + '</td>' +
+      '<td>' + (g.id === HUIDIG.id ? '' : '<button class="btn" data-greset="' + g.id + '">Tijdelijk wachtwoord geven</button> ') + '<button class="btn" data-gweg="' + g.id + '">Verwijderen</button></td></tr>').join('') +
+    '</tbody></table><h2>Gebruiker toevoegen</h2><div class="rij"><label>Naam <input id="gNaam"></label> <label>Rol <select id="gRol">' + rolOpties('beleid') + '</select></label> ' +
+    '<label>Tijdelijk wachtwoord (min. 8) <input id="gPw" autocomplete="off"></label> <button class="btn" data-act="gtoevoegen">Toevoegen</button></div>' +
+    '<p class="klein">Geef het tijdelijke wachtwoord persoonlijk door. Bij de eerste keer inloggen kiest de gebruiker een eigen wachtwoord.</p>' +
+    '<h2>Reservekopie</h2><p><button class="btn" data-act="reserve">Reservekopie downloaden</button> <span class="klein">Kopie van het databestand in je map Downloads.</span></p>';
+}
+function koppelGebruikers() {
+  const beheerders = () => S.gebruikers.filter(g => g.rol === 'beheerder' && g.actief !== false).length;
+  const zoek = id => S.gebruikers.find(x => x.id === id);
+  const klaar = async (tekst) => { logBeheer(tekst); if (!oefen) await bewaarNu(); render(); };
+  document.querySelectorAll('[data-grol]').forEach(s => s.onchange = async () => {
+    await ververs(); const g = zoek(s.dataset.grol); if (!g) return render();
+    if (g.rol === 'beheerder' && s.value !== 'beheerder' && beheerders() <= 1) { melding('Er moet minimaal één applicatiebeheerder blijven.'); return render(); }
+    if (g.id === HUIDIG.id && !vraag('Je wijzigt je eigen rol. Daarna ben je geen applicatiebeheerder meer. Doorgaan?')) return render();
+    const oud = ROLLEN[g.rol].naam; g.rol = s.value; if (g.id === HUIDIG.id) HUIDIG = g;
+    await klaar('Rol ' + g.naam + ': ' + oud + ' → ' + ROLLEN[g.rol].naam);
+    if (g.id === HUIDIG.id) { actieveTab = 'Dashboard'; render(); }
+  });
+  document.querySelectorAll('[data-gactief]').forEach(c => c.onchange = async () => {
+    await ververs(); const g = zoek(c.dataset.gactief); if (!g) return render();
+    if (!c.checked && g.rol === 'beheerder' && beheerders() <= 1) { melding('Er moet minimaal één applicatiebeheerder blijven.'); return render(); }
+    if (g.id === HUIDIG.id && !c.checked) { melding('Je kunt je eigen account niet op niet-actief zetten.'); return render(); }
+    g.actief = c.checked; await klaar('Gebruiker ' + g.naam + ' ' + (c.checked ? 'geactiveerd' : 'gedeactiveerd'));
+  });
+  document.querySelectorAll('[data-gweg]').forEach(b => b.onclick = async () => {
+    await ververs(); const g = zoek(b.dataset.gweg); if (!g) return render();
+    if (g.rol === 'beheerder' && beheerders() <= 1) return melding('Er moet minimaal één applicatiebeheerder blijven.');
+    if (g.id === HUIDIG.id) return melding('Je kunt je eigen account niet verwijderen.');
+    if (!vraag('Gebruiker ' + g.naam + ' verwijderen? Namen in het logboek blijven staan.')) return;
+    S.gebruikers = S.gebruikers.filter(x => x !== g); await klaar('Gebruiker verwijderd: ' + g.naam);
+  });
+  document.querySelectorAll('[data-greset]').forEach(b => b.onclick = async () => {
+    const pw = prompt('Tijdelijk wachtwoord (min. 8 tekens):'); if (!pw) return;
+    if (pw.length < 8) return melding('Minimaal 8 tekens.');
+    await ververs(); const g = zoek(b.dataset.greset); if (!g) return render();
+    await zetWachtwoord(g, pw); g.moetWijzigen = true; await klaar('Tijdelijk wachtwoord gegeven aan ' + g.naam);
+    melding('Klaar. ' + g.naam + ' kiest bij de volgende keer inloggen een eigen wachtwoord.');
+  });
+}
+async function gebruikerToevoegen() {
+  const naam = document.getElementById('gNaam').value.trim(), pw = document.getElementById('gPw').value, rol = document.getElementById('gRol').value;
+  if (!naam) return melding('Vul een naam in.');
+  if (pw.length < 8) return melding('Tijdelijk wachtwoord: minimaal 8 tekens.');
+  await ververs();
+  if (S.gebruikers.some(g => g.naam.toLowerCase() === naam.toLowerCase())) return melding('Deze naam bestaat al.');
+  const g = { id: uid(), naam, rol, actief: true, moetWijzigen: true, aangemaakt: nuIso() };
+  await zetWachtwoord(g, pw); S.gebruikers.push(g);
+  logBeheer('Gebruiker toegevoegd: ' + naam + ' (' + ROLLEN[rol].naam + ')');
+  if (!oefen) await bewaarNu();
+  render();
+}
+
+// ---------- knoppen van de voorpagina's en de bovenbalk ----------
+document.addEventListener('click', async e => {
+  const t = e.target.closest('[data-act]'); if (!t) return;
+  switch (t.dataset.act) {
+    case 'openbestand': openBestand(); break;
+    case 'laatste': openBestand(laatsteHandle); break;
+    case 'nieuwbestand': nieuwBestand(); break;
+    case 'loginok': inloggen(); break;
+    case 'eersteok': eersteBeheerder(); break;
+    case 'nieuwwwok': nieuwWachtwoordOk(); break;
+    case 'uitlog': uitloggen(); break;
+    case 'wwijzig': eigenWachtwoord(); break;
+    case 'gtoevoegen': gebruikerToevoegen(); break;
+    case 'reserve': reservekopie(); break;
+  }
 });
-document.getElementById('bOpen').addEventListener('click', openen);
-document.getElementById('bSave').addEventListener('click', () => opslaan(false));
-document.getElementById('bSaveAs').addEventListener('click', () => opslaan(true));
-window.addEventListener('beforeunload', e => { if (gewijzigd) { e.preventDefault(); e.returnValue = ''; } });
-const gebEl = document.getElementById('gebruiker');
-gebEl.value = localStorage.getItem('wagenpark_gebruiker') || '';
-gebEl.addEventListener('change', () => localStorage.setItem('wagenpark_gebruiker', gebEl.value.trim()));
+window.addEventListener('beforeunload', e => { if (bewaarTimer) { e.preventDefault(); e.returnValue = ''; } });
 
 // ---------- start ----------
-laadStand(JSON.parse(document.getElementById('initData').textContent), '');
+(async () => {
+  laatsteHandle = await idb.get('laatste');
+  render();
+})();
 </script>
 </body>
 </html>
