@@ -64,3 +64,8 @@ input.ds{width:60px;background:#e2efda;border:1px solid #bfbfbf;font-size:11px}
  table.grid th,table.grid td{padding:1px 3px}
  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
+#oefenbalk{background:#7030A0;color:#fff;font-weight:bold;padding:6px 16px}
+#oefenbalk button{margin-left:12px;background:#fff;color:#7030A0;border:0;border-radius:3px;padding:3px 10px;cursor:pointer;font-weight:bold}
+button.oefenknop{background:#7030A0;color:#fff;border:1px solid #4B1F6F;border-radius:3px;padding:4px 12px;cursor:pointer}
+body.oefenen #topbar{background:#4B1F6F}
+@media print{#oefenbalk{display:none!important}}

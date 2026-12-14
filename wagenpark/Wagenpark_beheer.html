@@ -69,6 +69,11 @@ input.ds{width:60px;background:#e2efda;border:1px solid #bfbfbf;font-size:11px}
  table.grid th,table.grid td{padding:1px 3px}
  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
+#oefenbalk{background:#7030A0;color:#fff;font-weight:bold;padding:6px 16px}
+#oefenbalk button{margin-left:12px;background:#fff;color:#7030A0;border:0;border-radius:3px;padding:3px 10px;cursor:pointer;font-weight:bold}
+button.oefenknop{background:#7030A0;color:#fff;border:1px solid #4B1F6F;border-radius:3px;padding:4px 12px;cursor:pointer}
+body.oefenen #topbar{background:#4B1F6F}
+@media print{#oefenbalk{display:none!important}}
 </style>
 </head>
 <body>
@@ -81,6 +86,7 @@ input.ds{width:60px;background:#e2efda;border:1px solid #bfbfbf;font-size:11px}
  <span class="info" style="margin-left:auto">Gebruiker: <input id="gebruiker" style="width:110px"></span>
  <input type="file" id="fileInput" accept=".json,application/json" style="display:none">
 </div>
+<div id="oefenbalk" style="display:none">OEFENEN: je werkt in een kopie van de gegevens. Niets wordt bewaard. <button data-act="oefenstop">Stoppen met oefenen</button></div>
 <div id="tabs"></div>
 <div id="main">
  <div id="printkop"><span>Gemeente Best - Wagenparkbeheer</span><span id="printTab"></span><span id="printDatum"></span></div>
@@ -912,7 +918,7 @@ const SCHERMEN = {
     titel: 'Nieuw voertuig (geen vervanging) - lopend boekjaar ' + lopendJaar(), ok: nieuwVoertuigUitvoeren,
     velden: [{ nm: 'NV_Nr', label: 'V-nummer (automatisch)', grijs: true }, { nm: 'NV_Doel', label: 'Gebruiksdoel', lijst: 'doel', vrij: true },
       { nm: 'NV_Reg', label: 'Soort aanschaf', lijst: 'reg' }, { nm: 'NV_Ber', label: 'Berijder (optioneel)', lijst: 'ber', vrij: true },
-      { nm: 'NV_Expl', label: 'Exploitatienr. (optioneel)', lijst: 'expl', vrij: true }, { nm: 'NV_Koop', label: 'Koop: bedrag', fmt: 1 },
+      { nm: 'NV_Expl', label: 'Exploitatienr. (optioneel)', lijst: 'expl', vrij: true }, { nm: 'NV_Activa', label: 'Activanummer (optioneel)' }, { nm: 'NV_Koop', label: 'Koop: bedrag', fmt: 1 },
       { nm: 'NV_Afschr', label: 'Koop: afschrijftermijn (jr)' }, { nm: 'NV_Aanb', label: 'Lease: aanbetaling', fmt: 1 },
       { nm: 'NV_Bijk', label: 'Lease: bijkomende kosten', fmt: 1 }, { nm: 'NV_Slot', label: 'Lease: slotbetaling (raming)', fmt: 1 }],
     notes: ["Het voertuig komt bij 'nog aan te schaffen' (raming; lease excl. btw, Sport: btw erbij).",
@@ -933,7 +939,7 @@ const SCHERMEN = {
     extra: { tekst: 'Werkelijke prijzen verwerken (raming vervangen)', actie: werkelijkePrijzenUitvoeren },
     velden: [{ nm: 'VV_Nieuw', label: 'Nieuw voertuig (uit planning)', lijst: 'te' }, { nm: 'VV_OudInfo', label: 'Huidig voertuig (aanpasbaar)', lijst: 'inG' },
       { nm: 'VV_Reg', label: 'Soort aanschaf (aanpasbaar)', lijst: 'reg' }, { nm: 'VV_Kenteken', label: 'Nieuw kenteken' },
-      { nm: 'VV_Ber', label: 'Berijder', lijst: 'ber', vrij: true }, { nm: 'VV_Krediet', label: 'Kredietnummer (optioneel)' },
+      { nm: 'VV_Ber', label: 'Berijder', lijst: 'ber', vrij: true }, { nm: 'VV_Krediet', label: 'Kredietnummer (optioneel)' }, { nm: 'VV_Activa', label: 'Activanummer (optioneel)' },
       { nm: 'VV_Kosten', label: 'Koop: aanschafkosten', fmt: 1 }, { nm: 'VV_Aanb', label: 'Lease: aanbetaling', fmt: 1 },
       { nm: 'VV_Bijk', label: 'Lease: bijkomende kosten', fmt: 1 }, { nm: 'VV_Slot', label: 'Lease: slotbetaling (raming)', fmt: 1 },
       { nm: 'VV_Uit', label: 'Huidig voertuig: wat gebeurt ermee?', lijst: 'oud' }],
@@ -989,7 +995,7 @@ const SCHERMEN = {
     titel: 'Voertuig vervangen ' + komendeJarenTxt() + ' (komende jaren)', ok: investeringToevoegenUitvoeren,
     velden: [{ nm: 'IT_Nr', label: 'Voertuig (nieuw, of vervanging van)', lijst: 'basis' }, { nm: 'IT_Doel', label: 'Gebruiksdoel', lijst: 'doel', vrij: true },
       { nm: 'IT_Reg', label: 'Soort aanschaf', lijst: 'reg' }, { nm: 'IT_Jaar', label: 'Aanschafjaar', lijst: 'jaar' },
-      { nm: 'IT_Krediet', label: 'Kredietnummer (optioneel)' }, { nm: 'IT_Koop', label: 'Koop: koopprijs', fmt: 1 },
+      { nm: 'IT_Krediet', label: 'Kredietnummer (optioneel)' }, { nm: 'IT_Activa', label: 'Activanummer (optioneel)' }, { nm: 'IT_Koop', label: 'Koop: koopprijs', fmt: 1 },
       { nm: 'IT_Afschr', label: 'Koop: afschrijftermijn (jr)' }, { nm: 'IT_Aanb', label: 'Lease: aanbetaling', fmt: 1 },
       { nm: 'IT_Bijk', label: 'Lease: bijkomende kosten', fmt: 1 }, { nm: 'IT_Slot', label: 'Lease: slotbetaling', fmt: 1 }],
     notes: ['Bedragen leeg = standaardbedrag. Lease excl. btw (Sport: btw komt erbij).',
@@ -1053,11 +1059,11 @@ function voerUit(fn) {
 }
 
 // ================= lopend boekjaar =================
-function voegVoertuigToe(b, doel, lease, ber, expl, a, bk, s, k, af) {
+function voegVoertuigToe(b, doel, lease, ber, expl, a, bk, s, k, af, activa) {
   const jr = lopendJaar(), fac = btwFactor(doel), nr = nummer(b, maxVolg(b) + 1);
   if (nummerBestaatAl(nr)) throw new Error('Het V-nummer ' + nr + ' bestaat al; een V-nummer moet uniek blijven.');
   const v = leegV();
-  Object.assign(v, { nr, kred: 'n.n.b.', kent: 'n.n.b.', doel, wijze: lease ? 'Lease-koop' : 'Koop', ber: Leeg(ber, 'n.n.b.'), jaar: jr, activa: 'n.n.b.', expl: Leeg(expl, 'n.n.b.') });
+  Object.assign(v, { nr, kred: 'n.n.b.', kent: 'n.n.b.', doel, wijze: lease ? 'Lease-koop' : 'Koop', ber: Leeg(ber, 'n.n.b.'), jaar: jr, activa: Leeg(activa, 'n.n.b.'), expl: Leeg(expl, 'n.n.b.') });
   if (lease) Object.assign(v, { lev: P.lev, aanb: r2(a * fac), bijk: r2(bk * fac), slot: r2(s * fac), lease: P.lease, actjr: jr + P.slotJr });
   else Object.assign(v, { lev: af, kost: k, actjr: jr });
   v.status = 'Te vervangen ' + jr;
@@ -1085,7 +1091,7 @@ function nieuwVoertuigUitvoeren() {
   if (lease) {
     a = W('NV_Aanb') ?? P.aanbet; bk = W('NV_Bijk') ?? (P.belet + P.opbouw); s = W('NV_Slot') ?? P.slot;
   } else { k = W('NV_Koop'); af = W('NV_Afschr') !== null ? Number(W('NV_Afschr')) : STD_AFSCHR; }
-  const v = voegVoertuigToe(b, doel, lease, ber, expl, a, bk, s, k, af);
+  const v = voegVoertuigToe(b, doel, lease, ber, expl, a, bk, s, k, af, W('NV_Activa'));
   melding(v + " staat nu bij 'nog aan te schaffen' (raming).\nBevestig de aankoop later met 'Vervanging voertuig'.");
   vangWijzigingen('Nieuw voertuig');
   return true;
@@ -1181,6 +1187,7 @@ function vervangingVoertuigUitvoeren() {
     if (slotGegeven) rn.slot = s;                    // leeg = raming uit de planning blijft staan
   } else { rn.actjr = datum.getFullYear(); rn.kost = k; }
   if (W('VV_Krediet') !== null) rn.kred = W('VV_Krediet');
+  if (W('VV_Activa') !== null) rn.activa = W('VV_Activa');
   if (ber) rn.ber = ber;
   rn.status = 'In gebruik';
   delete rn.werkelijk;
@@ -1327,6 +1334,7 @@ function investeringToevoegenUitvoeren() {
   const i = leegI();
   Object.assign(i, { nr: vnr, doel, reg: lease ? 'Lease-koop' : 'Koop', jaar });
   if (W('IT_Krediet') !== null) i.kred = W('IT_Krediet');
+  if (W('IT_Activa') !== null) i.activa = W('IT_Activa');
   if (!leeg(expl) && expl !== 'n.n.b.') i.expl = expl;
   S.vi.push(i);
   schrijfVI(i, null); markeerActiva(i, true); i.hm = 'H';
@@ -1341,6 +1349,7 @@ function investeringToevoegenUitvoeren() {
     if (W('IT_Koop') !== null) i.teact = Number(W('IT_Koop'));
     i.afschr = W('IT_Afschr') !== null ? Math.round(Number(W('IT_Afschr'))) : STD_AFSCHR;
   }
+  if (!leeg(i.activa)) markeerActiva(i, false);       // activanummer al bekend: geen gele markering
   if (!nieuw) schrapVerwijderen(b);
   sorteerVI();
   melding(vnr + " is toegevoegd aan 'Voertuigen komende jaren'.");
@@ -1462,6 +1471,23 @@ function jaarovergangHandmatig() {
 // ================= weergave, bestanden, afdrukken en PDF =================
 let actieveTab = 'Dashboard';
 let gewijzigd = false, bestandHandle = null, bestandNaam = '';
+// ---------- Oefenen (zoals bij begrotingswijzigingen en kredieten) ----------
+// Werkt in een kopie van de gegevens in het geheugen. Stoppen = alles van het oefenen is weer weg.
+let oefen = null;           // {S, gewijzigd} = echte stand van voor het oefenen
+function oefenenStarten() {
+  if (oefen) return;
+  if (!vraag('Wil je oefenen?\n\nJe werkt dan in een KOPIE van de gegevens. Alles mag: voertuigen invoeren, vervangen, wijzigen, jaarovergang, afdrukken en PDF maken. Niets wordt bewaard.\n\nKlik op "Stoppen met oefenen" om terug te gaan naar de echte gegevens.')) return;
+  oefen = { S: JSON.stringify(S), gewijzigd };
+  S = JSON.parse(oefen.S); F = null; actieveTab = 'Dashboard';
+  toonBestandInfo(); render();
+}
+function oefenenStoppen() {
+  if (!oefen) return;
+  if (!vraag('Stoppen met oefenen?\nAlles wat je tijdens het oefenen hebt ingevoerd, is dan weer weg.')) return;
+  S = JSON.parse(oefen.S); gewijzigd = oefen.gewijzigd; oefen = null; F = null; actieveTab = 'Dashboard';
+  toonBestandInfo(); render();
+  melding('Terug in de echte gegevens.');
+}
 
 function esc(s) { return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
 // Bedragen: punt tussen duizendtallen, komma voor decimalen, min-teken voor negatief.
@@ -1481,7 +1507,7 @@ function fmtCel(x, soort) {
   return esc(x);
 }
 function td(x, soort, cls) { const n = isNum(ev(x)) ? ' n' : ''; return '<td class="' + (cls || '') + n + '">' + fmtCel(x, soort) + '</td>'; }
-function markeerGewijzigd() { gewijzigd = true; toonBestandInfo(); }
+function markeerGewijzigd() { if (oefen) return; gewijzigd = true; toonBestandInfo(); }
 
 // ---------- tabbladen ----------
 function tabLijst() {
@@ -1507,6 +1533,8 @@ function render() {
     else if (actieveTab === 'Wijzigingen') h += renderLog();
     else if (actieveTab === 'Oude lijst voertuigen') h += renderOud();
   }
+  document.getElementById('oefenbalk').style.display = oefen ? 'block' : 'none';
+  document.body.classList.toggle('oefenen', !!oefen);
   document.getElementById('sheets').innerHTML = '<div class="sheet act">' + h + '</div>';
   document.getElementById('printTab').textContent = actieveTab;
   if (actieveTab === 'Invoer') koppelInvoer();
@@ -1529,7 +1557,8 @@ function renderDashboard() {
     rows += '<tr><td style="width:420px">' + esc(l) + '</td>' + cel + '</tr>';
   }
   return '<div class="dash"><h1>Dashboard wagenpark</h1>' +
-    '<div class="rij"><b style="font-size:15px">Lopend jaar</b><b style="font-size:15px;width:80px">' + jr + '</b><button class="btn" data-act="jaar">Jaarovergang</button></div>' +
+    '<div class="rij"><b style="font-size:15px">Lopend jaar</b><b style="font-size:15px;width:80px">' + jr + '</b><button class="btn" data-act="jaar">Jaarovergang</button>' +
+    (oefen ? '<button class="oefenknop" data-act="oefenstop">Stoppen met oefenen</button>' : '<button class="oefenknop" data-act="oefen" title="Werken in een kopie: niets wordt bewaard">Oefenen</button>') + '</div>' +
     '<div class="klein">Wordt bij openen in een nieuw jaar automatisch opgehoogd (jaarovergang).</div>' +
     '<div class="blok"><div class="kop">LOPEND BOEKJAAR ' + jr + '</div><div class="knoppen">' +
     '<button data-scherm="NV">Nieuw voertuig</button><button data-scherm="VV">Vervanging voertuig</button><button data-scherm="WV">Wijzigen voertuig</button></div></div>' +
@@ -1718,6 +1747,8 @@ document.addEventListener('click', e => {
     case 'ok': syncInvoer(); voerUit(F.def.ok); break;
     case 'extra': syncInvoer(); voerUit(F.def.extra.actie); break;
     case 'terug': sluitScherm(); break;
+    case 'oefen': oefenenStarten(); break;
+    case 'oefenstop': oefenenStoppen(); break;
   }
 });
 function syncInvoer() { document.querySelectorAll('[data-veld]').forEach(el => { if (F.vals[el.dataset.veld] !== el.value) { F.vals[el.dataset.veld] = el.value; } }); }
@@ -1775,7 +1806,7 @@ function maakPdf() {
 
 // ---------- openen en opslaan (.json) ----------
 function toonBestandInfo() {
-  document.getElementById('fileInfo').innerHTML = (bestandNaam ? 'Bestand: ' + esc(bestandNaam) : 'Startgegevens (nog geen .json geopend)') +
+  document.getElementById('fileInfo').innerHTML = (oefen ? '<b>OEFENEN</b> · ' : '') + (bestandNaam ? 'Bestand: ' + esc(bestandNaam) : 'Startgegevens (nog geen .json geopend)') +
     (gewijzigd ? ' <span class="dirty">● niet opgeslagen wijzigingen</span>' : '');
 }
 function laadStand(obj, naam) {
@@ -1795,6 +1826,7 @@ function laadStand(obj, naam) {
 }
 function standVoorOpslaan() { return JSON.stringify(Object.assign({ versie: 1, opgeslagen: new Date().toISOString() }, S), null, 1); }
 async function opslaan(alsNieuw) {
+  if (oefen) return melding('Je bent aan het oefenen: er wordt niets bewaard.\nKlik op "Stoppen met oefenen" om terug te gaan naar de echte gegevens.');
   const data = standVoorOpslaan();
   try {
     if (window.showSaveFilePicker && (alsNieuw || !bestandHandle)) {
@@ -1814,6 +1846,7 @@ async function opslaan(alsNieuw) {
   } catch (e) { if (e.name !== 'AbortError') melding('Opslaan is niet gelukt: ' + e.message); }
 }
 async function openen() {
+  if (oefen) return melding('Stop eerst met oefenen.');
   if (gewijzigd && !vraag('Er zijn niet opgeslagen wijzigingen. Toch een ander bestand openen?')) return;
   if (window.showOpenFilePicker) {
     try {

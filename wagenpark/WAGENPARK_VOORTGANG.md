@@ -1,6 +1,7 @@
 # Wagenparkbeheer – voortgang en afspraken
 
 Laatste update: 14-12-2026. Branch: `claude/nifty-babbage-6fd1gh`, map `wagenpark/`.
+Plek bij de gebruiker: map `jaarrekening/mva/stambestand voertuigen` (HTML en .json).
 
 ## Historie
 
@@ -74,10 +75,15 @@ Elk tabblad heeft knoppen **Dashboard**, **Afdrukken** (browser, A4 liggend) en 
 2. **Vervanging voertuig**: knop **Werkelijke prijzen verwerken (raming vervangen)**. Vervangt alleen de geraamde bedragen in deel 2 door werkelijke prijzen; voertuig blijft "nog aan te schaffen" (kenteken niet nodig). Lege bedragvelden = raming blijft. Naast de velden staat de huidige raming. Bij later Bevestigen worden de werkelijke prijzen voorgevuld.
 3. **Mailen** is vervangen door **PDF**-export (zelf aan mail toevoegen).
 4. Opslag in .json in plaats van in de werkmap.
+5. Keuzelijsten Gebruiksdoel, Berijder en Exploitatienr.: kiezen uit de lijst, of onderaan "(anders: zelf invullen…)" voor een nieuwe waarde.
+6. **Activanummer (optioneel)** bij intake: Nieuw voertuig, Vervanging voertuig en Voertuig vervangen jj-jj. Wijzigen kon al (Wijzigen voertuig: Activakaart; Voertuig wijzigen jj-jj: Activanummer). Ingevuld bij komende jaren = geen gele markering.
+7. **Oefenen** (zoals bij begrotingswijzigingen en kredieten): paarse knop op het Dashboard. Je werkt in een kopie; alles mag (ook jaarovergang, afdrukken, PDF). Opslaan en Openen zijn geblokkeerd. "Stoppen met oefenen" = alles van het oefenen is weer weg.
 
 ## Getest (11-12-2026, browser)
 
 Startgegevens gelijk aan de .xlsm (totaal in gebruik 1.953.731; jaarbedragen komende jaren gelijk). Getest: alle zes schermen, werkelijke prijzen, jaarovergang 2026 → 2027, logboek, PDF. Geen fouten.
+
+14-12-2026 getest: keuzelijsten, activanummer bij intake, oefenen starten/stoppen (gegevens na stoppen precies gelijk aan ervoor).
 
 ## Bekende punten
 

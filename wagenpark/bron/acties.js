@@ -41,7 +41,7 @@ const SCHERMEN = {
     titel: 'Nieuw voertuig (geen vervanging) - lopend boekjaar ' + lopendJaar(), ok: nieuwVoertuigUitvoeren,
     velden: [{ nm: 'NV_Nr', label: 'V-nummer (automatisch)', grijs: true }, { nm: 'NV_Doel', label: 'Gebruiksdoel', lijst: 'doel', vrij: true },
       { nm: 'NV_Reg', label: 'Soort aanschaf', lijst: 'reg' }, { nm: 'NV_Ber', label: 'Berijder (optioneel)', lijst: 'ber', vrij: true },
-      { nm: 'NV_Expl', label: 'Exploitatienr. (optioneel)', lijst: 'expl', vrij: true }, { nm: 'NV_Koop', label: 'Koop: bedrag', fmt: 1 },
+      { nm: 'NV_Expl', label: 'Exploitatienr. (optioneel)', lijst: 'expl', vrij: true }, { nm: 'NV_Activa', label: 'Activanummer (optioneel)' }, { nm: 'NV_Koop', label: 'Koop: bedrag', fmt: 1 },
       { nm: 'NV_Afschr', label: 'Koop: afschrijftermijn (jr)' }, { nm: 'NV_Aanb', label: 'Lease: aanbetaling', fmt: 1 },
       { nm: 'NV_Bijk', label: 'Lease: bijkomende kosten', fmt: 1 }, { nm: 'NV_Slot', label: 'Lease: slotbetaling (raming)', fmt: 1 }],
     notes: ["Het voertuig komt bij 'nog aan te schaffen' (raming; lease excl. btw, Sport: btw erbij).",
@@ -62,7 +62,7 @@ const SCHERMEN = {
     extra: { tekst: 'Werkelijke prijzen verwerken (raming vervangen)', actie: werkelijkePrijzenUitvoeren },
     velden: [{ nm: 'VV_Nieuw', label: 'Nieuw voertuig (uit planning)', lijst: 'te' }, { nm: 'VV_OudInfo', label: 'Huidig voertuig (aanpasbaar)', lijst: 'inG' },
       { nm: 'VV_Reg', label: 'Soort aanschaf (aanpasbaar)', lijst: 'reg' }, { nm: 'VV_Kenteken', label: 'Nieuw kenteken' },
-      { nm: 'VV_Ber', label: 'Berijder', lijst: 'ber', vrij: true }, { nm: 'VV_Krediet', label: 'Kredietnummer (optioneel)' },
+      { nm: 'VV_Ber', label: 'Berijder', lijst: 'ber', vrij: true }, { nm: 'VV_Krediet', label: 'Kredietnummer (optioneel)' }, { nm: 'VV_Activa', label: 'Activanummer (optioneel)' },
       { nm: 'VV_Kosten', label: 'Koop: aanschafkosten', fmt: 1 }, { nm: 'VV_Aanb', label: 'Lease: aanbetaling', fmt: 1 },
       { nm: 'VV_Bijk', label: 'Lease: bijkomende kosten', fmt: 1 }, { nm: 'VV_Slot', label: 'Lease: slotbetaling (raming)', fmt: 1 },
       { nm: 'VV_Uit', label: 'Huidig voertuig: wat gebeurt ermee?', lijst: 'oud' }],
@@ -118,7 +118,7 @@ const SCHERMEN = {
     titel: 'Voertuig vervangen ' + komendeJarenTxt() + ' (komende jaren)', ok: investeringToevoegenUitvoeren,
     velden: [{ nm: 'IT_Nr', label: 'Voertuig (nieuw, of vervanging van)', lijst: 'basis' }, { nm: 'IT_Doel', label: 'Gebruiksdoel', lijst: 'doel', vrij: true },
       { nm: 'IT_Reg', label: 'Soort aanschaf', lijst: 'reg' }, { nm: 'IT_Jaar', label: 'Aanschafjaar', lijst: 'jaar' },
-      { nm: 'IT_Krediet', label: 'Kredietnummer (optioneel)' }, { nm: 'IT_Koop', label: 'Koop: koopprijs', fmt: 1 },
+      { nm: 'IT_Krediet', label: 'Kredietnummer (optioneel)' }, { nm: 'IT_Activa', label: 'Activanummer (optioneel)' }, { nm: 'IT_Koop', label: 'Koop: koopprijs', fmt: 1 },
       { nm: 'IT_Afschr', label: 'Koop: afschrijftermijn (jr)' }, { nm: 'IT_Aanb', label: 'Lease: aanbetaling', fmt: 1 },
       { nm: 'IT_Bijk', label: 'Lease: bijkomende kosten', fmt: 1 }, { nm: 'IT_Slot', label: 'Lease: slotbetaling', fmt: 1 }],
     notes: ['Bedragen leeg = standaardbedrag. Lease excl. btw (Sport: btw komt erbij).',
@@ -182,11 +182,11 @@ function voerUit(fn) {
 }
 
 // ================= lopend boekjaar =================
-function voegVoertuigToe(b, doel, lease, ber, expl, a, bk, s, k, af) {
+function voegVoertuigToe(b, doel, lease, ber, expl, a, bk, s, k, af, activa) {
   const jr = lopendJaar(), fac = btwFactor(doel), nr = nummer(b, maxVolg(b) + 1);
   if (nummerBestaatAl(nr)) throw new Error('Het V-nummer ' + nr + ' bestaat al; een V-nummer moet uniek blijven.');
   const v = leegV();
-  Object.assign(v, { nr, kred: 'n.n.b.', kent: 'n.n.b.', doel, wijze: lease ? 'Lease-koop' : 'Koop', ber: Leeg(ber, 'n.n.b.'), jaar: jr, activa: 'n.n.b.', expl: Leeg(expl, 'n.n.b.') });
+  Object.assign(v, { nr, kred: 'n.n.b.', kent: 'n.n.b.', doel, wijze: lease ? 'Lease-koop' : 'Koop', ber: Leeg(ber, 'n.n.b.'), jaar: jr, activa: Leeg(activa, 'n.n.b.'), expl: Leeg(expl, 'n.n.b.') });
   if (lease) Object.assign(v, { lev: P.lev, aanb: r2(a * fac), bijk: r2(bk * fac), slot: r2(s * fac), lease: P.lease, actjr: jr + P.slotJr });
   else Object.assign(v, { lev: af, kost: k, actjr: jr });
   v.status = 'Te vervangen ' + jr;
@@ -214,7 +214,7 @@ function nieuwVoertuigUitvoeren() {
   if (lease) {
     a = W('NV_Aanb') ?? P.aanbet; bk = W('NV_Bijk') ?? (P.belet + P.opbouw); s = W('NV_Slot') ?? P.slot;
   } else { k = W('NV_Koop'); af = W('NV_Afschr') !== null ? Number(W('NV_Afschr')) : STD_AFSCHR; }
-  const v = voegVoertuigToe(b, doel, lease, ber, expl, a, bk, s, k, af);
+  const v = voegVoertuigToe(b, doel, lease, ber, expl, a, bk, s, k, af, W('NV_Activa'));
   melding(v + " staat nu bij 'nog aan te schaffen' (raming).\nBevestig de aankoop later met 'Vervanging voertuig'.");
   vangWijzigingen('Nieuw voertuig');
   return true;
@@ -310,6 +310,7 @@ function vervangingVoertuigUitvoeren() {
     if (slotGegeven) rn.slot = s;                    // leeg = raming uit de planning blijft staan
   } else { rn.actjr = datum.getFullYear(); rn.kost = k; }
   if (W('VV_Krediet') !== null) rn.kred = W('VV_Krediet');
+  if (W('VV_Activa') !== null) rn.activa = W('VV_Activa');
   if (ber) rn.ber = ber;
   rn.status = 'In gebruik';
   delete rn.werkelijk;
@@ -456,6 +457,7 @@ function investeringToevoegenUitvoeren() {
   const i = leegI();
   Object.assign(i, { nr: vnr, doel, reg: lease ? 'Lease-koop' : 'Koop', jaar });
   if (W('IT_Krediet') !== null) i.kred = W('IT_Krediet');
+  if (W('IT_Activa') !== null) i.activa = W('IT_Activa');
   if (!leeg(expl) && expl !== 'n.n.b.') i.expl = expl;
   S.vi.push(i);
   schrijfVI(i, null); markeerActiva(i, true); i.hm = 'H';
@@ -470,6 +472,7 @@ function investeringToevoegenUitvoeren() {
     if (W('IT_Koop') !== null) i.teact = Number(W('IT_Koop'));
     i.afschr = W('IT_Afschr') !== null ? Math.round(Number(W('IT_Afschr'))) : STD_AFSCHR;
   }
+  if (!leeg(i.activa)) markeerActiva(i, false);       // activanummer al bekend: geen gele markering
   if (!nieuw) schrapVerwijderen(b);
   sorteerVI();
   melding(vnr + " is toegevoegd aan 'Voertuigen komende jaren'.");

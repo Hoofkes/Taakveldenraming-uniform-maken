@@ -2,6 +2,23 @@
 // ================= weergave, bestanden, afdrukken en PDF =================
 let actieveTab = 'Dashboard';
 let gewijzigd = false, bestandHandle = null, bestandNaam = '';
+// ---------- Oefenen (zoals bij begrotingswijzigingen en kredieten) ----------
+// Werkt in een kopie van de gegevens in het geheugen. Stoppen = alles van het oefenen is weer weg.
+let oefen = null;           // {S, gewijzigd} = echte stand van voor het oefenen
+function oefenenStarten() {
+  if (oefen) return;
+  if (!vraag('Wil je oefenen?\n\nJe werkt dan in een KOPIE van de gegevens. Alles mag: voertuigen invoeren, vervangen, wijzigen, jaarovergang, afdrukken en PDF maken. Niets wordt bewaard.\n\nKlik op "Stoppen met oefenen" om terug te gaan naar de echte gegevens.')) return;
+  oefen = { S: JSON.stringify(S), gewijzigd };
+  S = JSON.parse(oefen.S); F = null; actieveTab = 'Dashboard';
+  toonBestandInfo(); render();
+}
+function oefenenStoppen() {
+  if (!oefen) return;
+  if (!vraag('Stoppen met oefenen?\nAlles wat je tijdens het oefenen hebt ingevoerd, is dan weer weg.')) return;
+  S = JSON.parse(oefen.S); gewijzigd = oefen.gewijzigd; oefen = null; F = null; actieveTab = 'Dashboard';
+  toonBestandInfo(); render();
+  melding('Terug in de echte gegevens.');
+}
 
 function esc(s) { return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
 // Bedragen: punt tussen duizendtallen, komma voor decimalen, min-teken voor negatief.
@@ -21,7 +38,7 @@ function fmtCel(x, soort) {
   return esc(x);
 }
 function td(x, soort, cls) { const n = isNum(ev(x)) ? ' n' : ''; return '<td class="' + (cls || '') + n + '">' + fmtCel(x, soort) + '</td>'; }
-function markeerGewijzigd() { gewijzigd = true; toonBestandInfo(); }
+function markeerGewijzigd() { if (oefen) return; gewijzigd = true; toonBestandInfo(); }
 
 // ---------- tabbladen ----------
 function tabLijst() {
@@ -47,6 +64,8 @@ function render() {
     else if (actieveTab === 'Wijzigingen') h += renderLog();
     else if (actieveTab === 'Oude lijst voertuigen') h += renderOud();
   }
+  document.getElementById('oefenbalk').style.display = oefen ? 'block' : 'none';
+  document.body.classList.toggle('oefenen', !!oefen);
   document.getElementById('sheets').innerHTML = '<div class="sheet act">' + h + '</div>';
   document.getElementById('printTab').textContent = actieveTab;
   if (actieveTab === 'Invoer') koppelInvoer();
@@ -69,7 +88,8 @@ function renderDashboard() {
     rows += '<tr><td style="width:420px">' + esc(l) + '</td>' + cel + '</tr>';
   }
   return '<div class="dash"><h1>Dashboard wagenpark</h1>' +
-    '<div class="rij"><b style="font-size:15px">Lopend jaar</b><b style="font-size:15px;width:80px">' + jr + '</b><button class="btn" data-act="jaar">Jaarovergang</button></div>' +
+    '<div class="rij"><b style="font-size:15px">Lopend jaar</b><b style="font-size:15px;width:80px">' + jr + '</b><button class="btn" data-act="jaar">Jaarovergang</button>' +
+    (oefen ? '<button class="oefenknop" data-act="oefenstop">Stoppen met oefenen</button>' : '<button class="oefenknop" data-act="oefen" title="Werken in een kopie: niets wordt bewaard">Oefenen</button>') + '</div>' +
     '<div class="klein">Wordt bij openen in een nieuw jaar automatisch opgehoogd (jaarovergang).</div>' +
     '<div class="blok"><div class="kop">LOPEND BOEKJAAR ' + jr + '</div><div class="knoppen">' +
     '<button data-scherm="NV">Nieuw voertuig</button><button data-scherm="VV">Vervanging voertuig</button><button data-scherm="WV">Wijzigen voertuig</button></div></div>' +
@@ -258,6 +278,8 @@ document.addEventListener('click', e => {
     case 'ok': syncInvoer(); voerUit(F.def.ok); break;
     case 'extra': syncInvoer(); voerUit(F.def.extra.actie); break;
     case 'terug': sluitScherm(); break;
+    case 'oefen': oefenenStarten(); break;
+    case 'oefenstop': oefenenStoppen(); break;
   }
 });
 function syncInvoer() { document.querySelectorAll('[data-veld]').forEach(el => { if (F.vals[el.dataset.veld] !== el.value) { F.vals[el.dataset.veld] = el.value; } }); }
@@ -315,7 +337,7 @@ function maakPdf() {
 
 // ---------- openen en opslaan (.json) ----------
 function toonBestandInfo() {
-  document.getElementById('fileInfo').innerHTML = (bestandNaam ? 'Bestand: ' + esc(bestandNaam) : 'Startgegevens (nog geen .json geopend)') +
+  document.getElementById('fileInfo').innerHTML = (oefen ? '<b>OEFENEN</b> · ' : '') + (bestandNaam ? 'Bestand: ' + esc(bestandNaam) : 'Startgegevens (nog geen .json geopend)') +
     (gewijzigd ? ' <span class="dirty">● niet opgeslagen wijzigingen</span>' : '');
 }
 function laadStand(obj, naam) {
@@ -335,6 +357,7 @@ function laadStand(obj, naam) {
 }
 function standVoorOpslaan() { return JSON.stringify(Object.assign({ versie: 1, opgeslagen: new Date().toISOString() }, S), null, 1); }
 async function opslaan(alsNieuw) {
+  if (oefen) return melding('Je bent aan het oefenen: er wordt niets bewaard.\nKlik op "Stoppen met oefenen" om terug te gaan naar de echte gegevens.');
   const data = standVoorOpslaan();
   try {
     if (window.showSaveFilePicker && (alsNieuw || !bestandHandle)) {
@@ -354,6 +377,7 @@ async function opslaan(alsNieuw) {
   } catch (e) { if (e.name !== 'AbortError') melding('Opslaan is niet gelukt: ' + e.message); }
 }
 async function openen() {
+  if (oefen) return melding('Stop eerst met oefenen.');
   if (gewijzigd && !vraag('Er zijn niet opgeslagen wijzigingen. Toch een ander bestand openen?')) return;
   if (window.showOpenFilePicker) {
     try {
