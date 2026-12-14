@@ -201,13 +201,13 @@ function renderInvoer() {
     const cls = (F.rood.has(v.nm) ? 'rood' : '') + (v.grijs ? ' grijs' : '');
     const val = F.vals[v.nm] ?? '';
     let inp;
-    if (v.lijst && !v.vrij) {
+    if (v.lijst) {                     // keuzelijst; bij vrije lijsten kan ook een nieuwe waarde worden getypt
       const opts = L[v.lijst].map(String);
       if (val && !opts.includes(val)) opts.unshift(val);
-      inp = '<select data-veld="' + v.nm + '" class="' + cls + '"><option value=""></option>' + opts.map(o => '<option' + (o === val ? ' selected' : '') + '>' + esc(o) + '</option>').join('') + '</select>';
+      inp = '<select data-veld="' + v.nm + '" class="' + cls + '"><option value=""></option>' + opts.map(o => '<option' + (o === val ? ' selected' : '') + '>' + esc(o) + '</option>').join('') +
+        (v.vrij ? '<option value="' + NIEUW + '">(anders: zelf invullen…)</option>' : '') + '</select>';
     } else {
-      inp = '<input data-veld="' + v.nm + '" class="' + cls + '" value="' + esc(val) + '"' + (v.grijs ? ' readonly' : '') + (v.lijst ? ' list="dl_' + v.nm + '"' : '') + ' autocomplete="off">';
-      if (v.lijst) inp += '<datalist id="dl_' + v.nm + '">' + L[v.lijst].map(o => '<option value="' + esc(o) + '">').join('') + '</datalist>';
+      inp = '<input data-veld="' + v.nm + '" class="' + cls + '" value="' + esc(val) + '"' + (v.grijs ? ' readonly' : '') + ' autocomplete="off">';
     }
     const hint = F.def.hint ? F.def.hint(v.nm) : '';
     h += '<tr><td class="lab">' + esc(v.label) + '</td><td>' + inp + '</td><td class="hint">' + esc(hint) + '</td></tr>';
@@ -216,6 +216,7 @@ function renderInvoer() {
   return h;
 }
 // Velden bijwerken zonder het scherm opnieuw op te bouwen (voorgevulde waarden en hints).
+const NIEUW = '__nieuw__';
 function vernieuwVelden() {
   document.querySelectorAll('[data-veld]').forEach(el => {
     const v = F.vals[el.dataset.veld] ?? '';
@@ -229,6 +230,11 @@ function koppelInvoer() {
     const nm = el.dataset.veld;
     el.addEventListener('input', () => { F.vals[nm] = el.value; F.dirty.add(nm); });
     el.addEventListener('change', () => {
+      if (el.value === NIEUW) {          // nieuwe waarde typen
+        const w = (prompt('Nieuwe waarde voor ' + F.def.velden.find(v => v.nm === nm).label + ':', '') || '').trim();
+        if (w && ![...el.options].some(o => o.value === w)) { const o = document.createElement('option'); o.textContent = w; el.insertBefore(o, el.options[1] || null); }
+        el.value = w || (F.vals[nm] ?? '');
+      }
       F.vals[nm] = el.value; F.dirty.add(nm);
       if (F.def.wijzig) { F.def.wijzig(nm); vernieuwVelden(); }
     });
