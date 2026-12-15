@@ -2,24 +2,17 @@
 <html lang="nl">
 <head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Wagenparkbeheer</title>
 <style>/*CSS*/</style>
 </head>
 <body>
-<div id="topbar">
- <b>Wagenparkbeheer</b>
- <span class="info" id="fileInfo"></span>
- <span class="info" id="userInfo" style="margin-left:auto"></span>
-</div>
-<div id="oefenbalk" style="display:none">OEFENEN: je werkt in een kopie van de gegevens. Niets wordt bewaard. <button data-act="oefenstop">Stoppen met oefenen</button></div>
-<div id="tabs"></div>
-<div id="main">
- <div id="printkop"><span>Gemeente Best - Wagenparkbeheer</span><span id="printTab"></span><span id="printDatum"></span></div>
- <div id="sheets"></div>
-</div>
+<div id="kop"><span class="titel">Wagenparkbeheer</span><span class="bestand"><span id="bestandnaam"></span><br><span id="status"></span></span></div>
+<div id="nav"></div>
+<div id="inhoud"></div>
 <script>/*JSPDF*/</script>
 <script>/*AUTOTABLE*/</script>
-<script id="initData" type="application/json">/*DATA*/</script>
+<script id="startdata" type="application/json">/*DATA*/</script>
 <script>/*JS*/</script>
 </body>
 </html>
