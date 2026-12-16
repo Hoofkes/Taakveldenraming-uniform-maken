@@ -4,6 +4,7 @@
  * Geen bedragen: die staan in de kredietenadministratie en de activa-administratie.
  * Opzet zoals de activa-administratie: één databestand (wagenpark-data.json) in de netwerkmap, inloggen, direct bewaren, oefenen.
  * Rollen: financieel adviseur (muteren), applicatiebeheerder (ook gebruikers), raadplegen (zonder wachtwoord). */
+const APP_VERSIE = '2.0 (16-12-2026)';   // bij elke aanpassing ophogen; staat ook in WAGENPARK_VOORTGANG.md
 const DATABESTAND = 'wagenpark-data.json';
 const DATAMAP = 'jaarrekening\\mva\\stambestand voertuigen';
 const CONSTR = ['Koop', 'Lease', 'Lease-koop'];
@@ -267,7 +268,7 @@ function schermStart(el) {
     ${ok ? '' : '<div class="melding fout">Open de app in <b>Microsoft Edge</b> of <b>Google Chrome</b>.</div>'}
     <div id="startTekst"><p>Een ogenblik…</p></div>
     <div class="knoppen"><button class="primair" id="bStart" style="font-size:16px;padding:10px 24px" ${ok ? '' : 'disabled'}>Start</button></div>
-    ${beheer ? '<div class="kaart" style="margin-top:16px"><h3>Applicatiebeheer</h3><div class="knoppen"><button id="bOpen">Ander databestand kiezen</button><button class="gevaar" id="bNieuw">Nieuw databestand aanmaken</button></div></div>' : ''}</div>`;
+    ${beheer ? '<div class="kaart" style="margin-top:16px"><h3>Applicatiebeheer</h3><div class="knoppen"><button id="bOpen">Ander databestand kiezen</button><button class="gevaar" id="bNieuw">Nieuw databestand aanmaken</button></div></div>' : ''}<p class="klein" style="margin-top:20px">Versie ${APP_VERSIE}</p></div>`;
   const zet = html => { $('#startTekst').innerHTML = html; };
   idb.get('laatste').then(async h => {
     if (!ok) return zet('');

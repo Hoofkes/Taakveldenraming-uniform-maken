@@ -1,7 +1,34 @@
 # Wagenparkbeheer – voortgang en afspraken
 
-Laatste update: 15-12-2026. Branch: `claude/nifty-babbage-6fd1gh`, map `wagenpark/`.
+Laatste update: 16-12-2026. Branch: `claude/nifty-babbage-6fd1gh`, map `wagenpark/`.
 Plek bij de gebruiker: map `jaarrekening/mva/stambestand voertuigen` (HTML en databestand `wagenpark-data.json`).
+
+---
+
+## ⚠ LEES DIT EERST – werkafspraak voor de gebruiker én voor Claude
+
+**Voor de gebruiker:** upload bij elke vraag aan Claude over deze app altijd **twee** bestanden:
+1. dit MD-bestand (`WAGENPARK_VOORTGANG.md`);
+2. het **actuele** `Wagenpark_beheer.html` uit de map `jaarrekening/mva/stambestand voertuigen`.
+
+**Instructie voor Claude (verplicht, vóór elke andere stap):**
+1. Is `Wagenpark_beheer.html` niet meegestuurd? Doe dan niets anders: vraag eerst om het actuele HTML-bestand en wacht daarop. Ga niet uit van de beschrijving in dit MD-bestand alleen.
+2. Bepaal van de HTML: de versie (`APP_VERSIE` in de code, ook onderaan het startscherm) en de SHA-256 van het hele bestand.
+3. Vergelijk met **Beschreven stand** hieronder.
+   - Gelijk: dit MD-bestand klopt. Ga verder met de vraag.
+   - Anders: de app is intussen aangepast. Analyseer de verschillen met de **Inventaris** (schermen, knoppen, velden, rollen, spelregels, functies in de code, startgegevens). Voeg onder **Historie** een regel "Wijziging <datum>: …" toe met wat er anders is, werk de andere secties en de Inventaris bij, en zet de nieuwe versie en SHA-256 bij Beschreven stand. Meld kort wat je hebt gevonden.
+4. Geef aan het eind **altijd** het bijgewerkte MD-bestand terug als bestand, ook als er alleen iets aan de app is veranderd.
+5. Verandert Claude zelf de app: `APP_VERSIE` ophogen, HTML opnieuw bouwen, en Beschreven stand + Inventaris in dit bestand bijwerken.
+
+## Beschreven stand
+
+| | |
+|---|---|
+| Versie (`APP_VERSIE`) | 2.0 (16-12-2026) |
+| SHA-256 `Wagenpark_beheer.html` | `1cc2d3ce4693399fe997a8b8aaa89270dacc1ce3611e0596fa9647deda590706` |
+| Bronbestanden | branch `claude/nifty-babbage-6fd1gh`, map `wagenpark/bron/` (commit van 16-12-2026) |
+
+---
 
 ## Historie
 
@@ -79,6 +106,19 @@ Databestand aanmaken, eerste beheerder, alle lijsten, zoeken, PDF, wijzigen, in 
 1. Aanvullen: merk/type van geplande voertuigen, kentekens (V11, V15, V16 nieuw), activanummers, kredietnummers, datum buiten gebruik V94/V95/V99.
 2. Controleren: V96 en V98 staan op 2027 buiten gebruik (toekomst). V03-01 heeft geen levensduur (wordt niet automatisch gepland).
 3. Niet op de echte netwerkschijf getest.
+
+## Inventaris (stand versie 2.0, om verschillen te vinden)
+
+- Databestand: `wagenpark-data.json`, veld `app: 'wagenpark'`, `versie: 2`. Onderdelen: `voertuigen`, `oudeLijst`, `log`, `gebruikers`, `instellingen` (doorschuifVan/doorschuifNaar), `oudArchief`.
+- Voertuigvelden: nr, kent, merk, doel, ber, constr, jaar, inGebruik, lev, vervangJaar, kred, activa, expl, opm, buitenDatum, reden, status (`in gebruik` / `gepland` / `buiten gebruik`), vervangt, auto, geenVervanging, vervangenIn.
+- Constructies: Koop, Lease, Lease-koop. Automatisch plannen: horizon lopend jaar + 4.
+- Rollen: raadplegen (geen account), financieel adviseur, applicatiebeheerder (vinkje bij inloggen).
+- Menu: Dashboard, Wagenpark <jaar>, Vervangingen <jaar>, Vervangingen <jaar+1> e.v., Buiten gebruik, Oude lijst, Logboek, Gebruikers (beheer). Rechts: oefenen, wachtwoord, uitloggen.
+- Dashboard-knoppen: Vervanging plannen, Extra voertuig plannen (uitbreiding), Voertuig toevoegen dat al in gebruik is, Gebruikers en instellingen, Reservekopie downloaden.
+- Lijstknoppen: Dashboard, Afdrukken, PDF, Zoeken. Voertuigkaart: In gebruik nemen, Wijzigen, Schrappen, Vervanging plannen, Buiten gebruik stellen, Sluiten.
+- Startscherm: Start; link Nieuw databestand aanmaken; `#beheer`: Ander databestand kiezen, Nieuw databestand aanmaken.
+- Functies in de code: dialoog, sluitDialoog, melding, jaNee, normaliseer, leesBestand, rechten, openBestand, nieuwBestand, naLaden, naInloggen, uitloggen, ververs, bewaarNu, zetStatus, reservekopie, oefenenStarten, oefenenStoppen, hashWachtwoord, zetWachtwoord, nieuwBasis, logRegel, planningBijwerken, wijziging, toon, tekenNav, schermStart, nieuwDialoog, schermEersteBeheerder, schermLogin, wachtwoordWijzigen, schermDashboard, lijstKop, koppelLijst, filter, schermNu, geplandTabel, schermLopend, schermToekomst, schermBuiten, schermOud, schermLogboek, maakPdf, voertuigKaart, keuzes, veldHtml, leesVeld, formulier, verschillen, nrVrij, formulierInGebruik, formulierGepland, formulierBuiten, kiesVoorVervanging, inGebruikNemen, zetBuiten, buitenGebruikStellen, schrappen, schermGebruikers.
+- Startgegevens: 27 in gebruik, 9 gepland, 11 buiten gebruik, 43 logregels, oude lijst 52 regels.
 
 ## Bouwen
 
